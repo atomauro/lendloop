@@ -1,0 +1,198 @@
+{
+  "name": "LendLoop - Request notification",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Request notification\\nConvex calls this webhook when a borrow request is created or changes status (approved, declined, cancelled, returned).\\n\\nThe payload is signed with HMAC-SHA256 using LENDLOOP_WEBHOOK_SECRET (n8n environment variable). Invalid or stale signatures get a 401.",
+        "height": 260,
+        "width": 420
+      },
+      "id": "note-1",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-1",
+      "name": "Request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -460,
+        80
+      ],
+      "webhookId": "lendloop-request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies the HMAC-SHA256 signature sent by Convex.\n// Base string: \"<timestamp>.<METHOD>.<path>.<rawBody>\". Rejects requests older than 5 minutes.\nconst crypto = require('crypto');\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '').replace(/^sha256=/, '');\n\nlet rawBody = '';\nif (item.binary && item.binary.data) {\n  rawBody = Buffer.from(item.binary.data.data, 'base64').toString('utf8');\n} else if (typeof item.json.body === 'string') {\n  rawBody = item.json.body;\n} else if (item.json.body) {\n  rawBody = JSON.stringify(item.json.body);\n}\n\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nif (!secret) throw new Error('LENDLOOP_WEBHOOK_SECRET is not set');\n\nconst ts = Number(timestamp);\nconst fresh = Number.isFinite(ts) && Math.abs(Math.floor(Date.now() / 1000) - ts) <= 300;\nconst path = '/webhook/lendloop-request';\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(timestamp + '.POST.' + path + '.' + rawBody)\n  .digest('hex');\n\nconst valid =\n  fresh &&\n  signature.length === expected.length &&\n  crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));\n\nlet payload = {};\ntry { payload = JSON.parse(rawBody || '{}'); } catch (e) { payload = {}; }\n\nreturn [{ json: { valid, payload } }];"
+      },
+      "id": "verify-1",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-1",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -20,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock notification. Swap this node for Email, Slack, or Discord in production.\n// Only the fields needed for the message are used.\nconst out = [];\nfor (const item of $input.all()) {\n  const p = item.json.payload || {};\n  const r = p.recipient || {};\n  const messages = {\n    'request.created': r.name + ', a neighbor asked to borrow your ' + p.toolName + ' from ' + p.startDate + ' to ' + p.endDate + '.',\n    'request.approved': r.name + ', your request for ' + p.toolName + ' (' + p.startDate + ' to ' + p.endDate + ') was approved.',\n    'request.declined': r.name + ', your request for ' + p.toolName + ' (' + p.startDate + ' to ' + p.endDate + ') was declined.',\n    'request.cancelled': r.name + ', a borrow request for your ' + p.toolName + ' was cancelled.',\n    'request.returned': r.name + ', ' + p.toolName + ' was marked as returned. Thanks!',\n  };\n  const message = messages[p.type] || (r.name + ', there is an update on ' + p.toolName + '.');\n  console.log('[LendLoop notification]', JSON.stringify({ eventId: p.eventId, to: r.email ? 'email-on-file' : 'no-email', role: r.role }));\n  out.push({ json: { eventId: p.eventId, type: p.type, recipientRole: r.role, channel: 'mock-log', message, deliveredAt: new Date().toISOString() } });\n}\nreturn out;"
+      },
+      "id": "notify-1",
+      "name": "Notify user (mock log)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, eventId: $json.eventId }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-ok",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"invalid signature\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "respond-401",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Request webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Notify user (mock log)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify user (mock log)": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

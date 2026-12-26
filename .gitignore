@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env*.local
+.vercel
+.convex
+*.tsbuildinfo
+next-env.d.ts
+n8n/data
