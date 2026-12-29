@@ -9,11 +9,22 @@
  */
 
 import type * as admin from "../admin.js";
-import type * as crons from "../crons.js";
 import type * as automation from "../automation.js";
 import type * as automationHttp from "../automationHttp.js";
+import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as kyc from "../kyc.js";
+import type * as lib_audit from "../lib/audit.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as lib_dates from "../lib/dates.js";
+import type * as lib_didit from "../lib/didit.js";
+import type * as lib_loanTiming from "../lib/loanTiming.js";
+import type * as lib_media from "../lib/media.js";
+import type * as lib_notificationTemplates from "../lib/notificationTemplates.js";
+import type * as lib_signing from "../lib/signing.js";
+import type * as lib_validate from "../lib/validate.js";
+import type * as lib_webhookDelivery from "../lib/webhookDelivery.js";
+import type * as lib_webhookUrl from "../lib/webhookUrl.js";
 import type * as loans from "../loans.js";
 import type * as notifications from "../notifications.js";
 import type * as requests from "../requests.js";
@@ -30,11 +41,22 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
-  crons: typeof crons;
   automation: typeof automation;
   automationHttp: typeof automationHttp;
+  crons: typeof crons;
   http: typeof http;
   kyc: typeof kyc;
+  "lib/audit": typeof lib_audit;
+  "lib/auth": typeof lib_auth;
+  "lib/dates": typeof lib_dates;
+  "lib/didit": typeof lib_didit;
+  "lib/loanTiming": typeof lib_loanTiming;
+  "lib/media": typeof lib_media;
+  "lib/notificationTemplates": typeof lib_notificationTemplates;
+  "lib/signing": typeof lib_signing;
+  "lib/validate": typeof lib_validate;
+  "lib/webhookDelivery": typeof lib_webhookDelivery;
+  "lib/webhookUrl": typeof lib_webhookUrl;
   loans: typeof loans;
   notifications: typeof notifications;
   requests: typeof requests;
