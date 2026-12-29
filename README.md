@@ -38,6 +38,7 @@ A neighborhood tool-lending board. Neighbors list tools they are willing to lend
 | Approve or decline a request | only requests on own tools | same (no override) |
 | Cancel a request | own requests only | own requests only |
 | Mark a loan returned | only as the lender | any loan |
+| Send a return reminder (once every 12 hours per loan) | only as the lender | any active loan |
 | View all loans, manage Trusted Lender | no | yes |
 
 Every check runs inside the Convex query or mutation (`convex/lib/auth.ts`, plus ownership checks in `convex/tools.ts`, `convex/requests.ts`, and `convex/loans.ts`). The UI hides controls for convenience only. Roles live in the Convex `users` table. A user becomes admin only when their verified Clerk email is listed in the `ADMIN_EMAILS` deployment variable, so the client can never choose its role.
@@ -53,9 +54,20 @@ Other server-side rules:
 
 - `users`: Clerk id, token identifier, display name, email (server-side only, used for notifications), role, trustedLender.
 - `tools`: owner, name, category, condition, description, soft-delete flags.
-- `requests`: tool, borrower, lender, date range, status (`pending`, `approved`, `declined`, `cancelled`), optional message.
-- `loans`: created on approval, status `active` or `returned`. Overdue is derived from the end date.
+- `requests`: tool, borrower, lender, date range, status (`pending`, `approved`, `declined`, `cancelled`), optional message and preferred pickup window.
+- `loans`: created on approval, status `active` or `returned`, pickup window carried over from the request, and reminder timestamps. Overdue is derived from the end date.
+- `notifications`: private, per-user notifications with read timestamps. Each user can only read and update their own.
 - `automationEvents`: automation activity with a unique `idempotencyKey`, kind, status, and links to the loan or request.
+
+## Notifications and loan lifecycle
+
+The notification bell in the main header and the admin header updates in real time. Notifications cover new listings, comments and owner replies, borrow requests and decisions, returns, upcoming and overdue loans, identity verification, and Trusted Lender grants. Selecting a notification marks it as read and opens the related resource.
+
+- **Dates:** loan start and return dates are inclusive UTC calendar days. A tool can be returned throughout its final day and becomes overdue at 00:00 UTC the following day. Pickup windows describe local handoff times agreed between neighbors.
+- **Scheduled checks:** `convex/crons.ts` runs `loans:checkLoanDeadlines` every 6 hours in batches. The day before the return date (or on the return date if that check was missed), and again once the loan is overdue, both the borrower and the lender are notified. Timestamps on the loan prevent duplicate alerts, and becoming overdue creates an audit entry.
+- **Manual reminders:** lenders and admins can send a polite return reminder. The server allows one reminder per loan every 12 hours.
+- **Availability:** an overdue tool blocks the current day until it is returned. Requests whose dates have fully passed cannot be approved.
+- **Optional external delivery:** set `NOTIFICATION_WEBHOOK_URL` in the Convex deployment to receive branded HTML and plain-text messages as JSON. The payload includes the recipient, notification, absolute link, subject, `html`, and `text`. Set `NOTIFICATION_WEBHOOK_SECRET` (or reuse `N8N_SHARED_SECRET`) to sign deliveries with the same HMAC format as n8n. Delivery uses the same SSRF checks, rejects redirects, and retries failures. User-supplied content is HTML-escaped.
 
 ## Automation with n8n
 
@@ -78,29 +90,29 @@ Security of the integration:
 
 ## Local setup
 
-Requirements: Node.js, a Clerk application, a Convex account, and Docker for n8n.
+Requirements: Node.js, pnpm 10.34.5, a Clerk application, a Convex account, and Docker for n8n.
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env.local
 ```
 
 1. **Clerk**: create an application and copy the publishable key and secret key into `.env.local`. In the Clerk dashboard, create a JWT template named `convex` (Clerk has a Convex preset). Copy the Frontend API URL.
 2. **Convex**:
    ```bash
-   npx convex dev
+   pnpm exec convex dev
    ```
    This creates the deployment and writes `NEXT_PUBLIC_CONVEX_URL`. Then set the deployment variables:
    ```bash
-   npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-slug>.clerk.accounts.dev
-   npx convex env set ADMIN_EMAILS you@example.com
-   npx convex env set N8N_SHARED_SECRET "$(openssl rand -hex 32)"
-   npx convex env set N8N_REQUEST_WEBHOOK_URL http://host.docker.internal:5678/webhook/lendloop-request
+   pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-slug>.clerk.accounts.dev
+   pnpm exec convex env set ADMIN_EMAILS you@example.com
+   pnpm exec convex env set N8N_SHARED_SECRET "$(openssl rand -hex 32)"
+   pnpm exec convex env set N8N_REQUEST_WEBHOOK_URL http://host.docker.internal:5678/webhook/lendloop-request
    ```
    If Convex runs in the cloud, it cannot reach `localhost`. For local testing, expose n8n with a tunnel, or use n8n Cloud and set its production webhook URL.
 3. **Next.js**:
    ```bash
-   npm run dev
+   pnpm run dev
    ```
 4. **n8n**:
    ```bash
@@ -114,10 +126,10 @@ cp .env.example .env.local
 Checks:
 
 ```bash
-npm run typecheck
-npm run lint
-npm run build
-npm run test:unit
+pnpm run typecheck
+pnpm run lint
+pnpm run build
+pnpm run test:unit
 ```
 
 ## Environment variables
@@ -126,6 +138,7 @@ See `.env.example`.
 
 | Variable | Where | Purpose |
 | --- | --- | --- |
+| `NEXT_PUBLIC_APP_URL` | Next.js public | Public app URL for canonical links, social previews, sitemap and robots (defaults to `http://localhost:3000`) |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Next.js | Clerk frontend |
 | `CLERK_SECRET_KEY` | Next.js server | Clerk backend |
 | `NEXT_PUBLIC_CONVEX_URL` | Next.js | Convex client URL |
@@ -173,3 +186,33 @@ n8n error workflow ── signed POST ─> Convex HTTP /automation/failures
 - Add borrower confirmation of returns, pickup coordination, and dispute handling.
 - Add automated tests against a Convex test backend (`convex-test`) for every permission path, and end-to-end tests with Playwright.
 - For a healthcare or compliance setting: tenant isolation, least-privilege roles, immutable audit logs, retention and deletion policies, encryption review, and vendor checks so third parties never receive unnecessary personal data.
+
+
+## Photos, calendar, and community features
+
+- Listings can include up to 5 photos or short videos (JPG, PNG, WebP up to 8 MB; MP4, WebM up to 25 MB), uploaded with drag and drop into Convex storage. Demo listings may also link https media from upload.wikimedia.org.
+- Borrow requests use a month calendar: drag across days or click a start day and an end day. Booked days are blocked.
+- Neighbors can save tools, ask questions on a listing, and leave a 1–5 star review after a returned loan.
+
+## Demo data
+
+After deploying Convex:
+
+```bash
+npx convex run seed:seedDemoData
+```
+
+The seed is idempotent. If the demo listings already exist, it changes nothing and does not touch real listings. It adds 8 tools with Wikimedia Commons photos and two short clips, upcoming approved bookings, returned loans with reviews, comments, and likes.
+
+## Demo admin role
+
+By default every signed-in user receives the admin role so a demo can open the Admin view from the header. Set `DEMO_AUTO_ADMIN=false` in the Convex deployment environment for a strict lockout where only verified emails in `ADMIN_EMAILS` become admins. `requireAdmin` still enforces admin-only functions.
+
+## Admin console, trust badges, and Didit KYC
+
+- The header **Admin** button opens the standalone console at `/admin` (Overview KPIs and charts, Users, Tools & Loans, KYC Verifications, Audit Log), with detail pages at `/admin/users/[id]` and `/admin/tools/[id]`.
+- Admins can change roles, grant or remove the **Trusted Lender** seal, suspend or reinstate neighbors with a reason, review KYC status manually, and remove or restore listings. Every admin action is written to `auditLogs`.
+- Suspended neighbors are blocked on the server (`requireActiveUser`) from listing, editing, requesting, approving, liking, commenting, and reviewing.
+- **Didit KYC**: `kyc.startVerification` creates a Didit session and stores it in `kycSessions`. Didit posts status updates to `POST https://<deployment>.convex.site/didit/webhook`, which verifies `X-Signature-V2` (canonical JSON) or `X-Signature` (raw body) with `DIDIT_WEBHOOK_SECRET` and a fresh `X-Timestamp`. In demo mode (`DEMO_AUTO_ADMIN` not `false`), a **Sandbox demo simulation** button lets reviewers see the approved state without a real ID.
+- Set `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, and `DIDIT_WEBHOOK_SECRET` in the Convex deployment environment.
+- On phones, dialogs open as bottom sheets and a bottom toolbar switches between Catalog, Listings, Requests, Loans, and Admin. Catalog filters open in a bottom-sheet drawer.
