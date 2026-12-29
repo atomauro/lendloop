@@ -1,17 +1,29 @@
 "use client";
 
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
+import { ClerkLoading, Show, UserButton } from "@clerk/nextjs";
+import { Skeleton } from "./Skeletons";
+import Link from "next/link";
 
 export function HeaderAuth({ enabled }: { enabled: boolean }) {
   if (!enabled) return null;
   return (
     <>
+      <ClerkLoading>
+        <span role="status" className="inline-flex items-center">
+          <Skeleton className="h-9 w-16 sm:w-[72px]" />
+          <span className="sr-only">Checking your account</span>
+        </span>
+      </ClerkLoading>
       <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button className="rounded-full bg-moss px-4 py-1.5 font-medium text-white hover:bg-moss-dark">
-            Sign in
-          </button>
-        </SignInButton>
+        <Link
+          href="/sign-in"
+          className="rounded-lg border border-acc bg-acc px-3.5 py-2 text-sm font-bold text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
+        >
+          Sign in
+        </Link>
+        <Link href="/sign-up" className="label hidden text-ink-2 transition-colors hover:text-acc sm:inline">
+          Sign up
+        </Link>
       </Show>
       <Show when="signed-in">
         <UserButton />
