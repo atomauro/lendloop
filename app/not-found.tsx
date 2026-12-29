@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LoopEmblem } from "@/components/LoopEmblem";
+import { BackButton } from "@/components/BackButton";
 
 export default function NotFound() {
   return (
@@ -13,6 +14,7 @@ export default function NotFound() {
         The link may be old, or the page moved. The catalog and the board are still where you left them.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <BackButton fallback="/" label="Go back" className="!min-h-11" />
         <Link
           href="/"
           className="inline-flex items-center gap-2 rounded-lg border border-acc bg-acc px-5 py-3 text-sm font-bold text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2"

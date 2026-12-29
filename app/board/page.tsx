@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Board } from "@/components/Board";
 import { SetupNotice } from "@/components/SetupNotice";
 import { backendConfigured } from "@/lib/config";
+import { BackButton } from "@/components/BackButton";
 
 export const metadata: Metadata = {
   title: "Board",
@@ -28,6 +29,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function BoardPage() {
-  if (!backendConfigured) return <SetupNotice />;
+  if (!backendConfigured) return <div className="space-y-5"><BackButton fallback="/" /><SetupNotice /></div>;
   return <Board />;
 }

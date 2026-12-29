@@ -322,6 +322,7 @@ function BellMenu() {
 
       {mobile ? (
         <Dialog
+          mobileBack
           open={open}
           onClose={() => setOpen(false)}
           title="Notifications"

@@ -54,9 +54,11 @@ export function AllTools() {
   const [detail, setDetail] = useState<Id<"tools"> | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [returnToDetail, setReturnToDetail] = useState(false);
   const reduce = useReducedMotion();
 
   function openBorrow(tool: { id: Id<"tools">; name: string }) {
+    setReturnToDetail(false);
     setRequesting(tool);
     setBorrowSession((n) => n + 1);
     setBorrowOpen(true);
@@ -292,6 +294,7 @@ export function AllTools() {
       </div>
 
       <Dialog
+        mobileBack
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title="Filter tools"
@@ -501,7 +504,10 @@ export function AllTools() {
           toolId={detail}
           open={detailOpen}
           onClose={() => setDetailOpen(false)}
-          onBorrow={openBorrow}
+          onBorrow={(tool) => {
+            openBorrow(tool);
+            setReturnToDetail(true);
+          }}
         />
       )}
       {requesting && (
@@ -511,6 +517,11 @@ export function AllTools() {
           toolId={requesting.id}
           toolName={requesting.name}
           onDone={() => setBorrowOpen(false)}
+        onBack={returnToDetail ? () => {
+          setBorrowOpen(false);
+          setDetail(requesting.id);
+          setDetailOpen(true);
+        } : undefined}
         />
       )}
     </section>
@@ -548,11 +559,13 @@ export function BorrowForm({
   toolId,
   toolName,
   onDone,
+  onBack,
 }: {
   open: boolean;
   toolId: Id<"tools">;
   toolName: string;
   onDone: () => void;
+  onBack?: () => void;
 }) {
   const create = useMutation(api.requests.create);
   const booked = useQuery(api.requests.getBookedRanges, open ? { toolId } : "skip");
@@ -609,8 +622,10 @@ export function BorrowForm({
 
   return (
     <Dialog
+      mobileBack
       open={open}
       onClose={onDone}
+      onBack={onBack}
       busy={busy}
       size="lg"
       title={`Borrow ${toolName}`}

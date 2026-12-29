@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Expand, Video, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand, Video, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject,
@@ -220,7 +220,11 @@ function Lightbox(props: LightboxProps) {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus({ preventScroll: true });
+    const mobileBack = closeRef.current
+      ?.closest<HTMLElement>("[data-media-lightbox]")
+      ?.querySelector<HTMLButtonElement>("[data-media-back]");
+    const target = mobileBack && mobileBack.getClientRects().length > 0 ? mobileBack : closeRef.current;
+    target?.focus({ preventScroll: true });
     return () => {
       if (previous && previous.isConnected) previous.focus({ preventScroll: true });
     };
@@ -324,7 +328,11 @@ function LightboxBody({
   return (
     <>
       <div className="relative z-10 flex items-center justify-between gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
-        <div className="min-w-0">
+        <button type="button" data-media-back onClick={onClose} aria-label="Back from fullscreen viewer"
+          className="inline-flex min-h-[40px] shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white transition hover:bg-white/20 active:scale-[0.97] motion-reduce:active:scale-100 md:hidden">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+        </button>
+        <div className="min-w-0 flex-1">
           <p id={labelId} className="truncate text-sm font-semibold">{title}</p>
           <p className="truncate text-xs text-white/60">{current.name ?? (current.kind === "video" ? "Video" : "Photo")}</p>
         </div>
@@ -339,7 +347,7 @@ function LightboxBody({
             </button>
           )}
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close fullscreen viewer"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white/10 transition hover:bg-white/20">
+            className="hidden md:inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white/10 transition hover:bg-white/20">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackButton } from "@/components/BackButton";
 import type { ReactNode } from "react";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
@@ -28,6 +29,9 @@ export function LegalPage({
 }) {
   return (
     <article className="mx-auto max-w-3xl">
+      <div className="mb-5 flex md:mb-6">
+        <BackButton fallback="/" />
+      </div>
       <header className="border-b border-rule pb-6">
         <p className="label text-acc">{eyebrow}</p>
         <h1 className="font-display mt-3 text-[clamp(2rem,4.5vw,3.2rem)] leading-[1.08] font-bold tracking-[-0.03em]">{title}</h1>

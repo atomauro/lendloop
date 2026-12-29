@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { createPortal } from "react-dom";
 import { errorMessage } from "@/lib/constants";
 import { Button } from "./ui";
+import { BackButton } from "./BackButton";
 
 const subscribe = () => () => {};
 const clientSnapshot = () => true;
@@ -31,9 +32,11 @@ type DialogProps = {
   size?: "sm" | "md" | "lg";
   variant?: "default" | "drawer";
   id?: string;
+  mobileBack?: boolean;
+  onBack?: () => void;
 };
 
-export function Dialog({ open, onClose, title, description, children, busy = false, size = "md", variant = "default", id }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, busy = false, size = "md", variant = "default", id, mobileBack = false, onBack }: DialogProps) {
   const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, serverSnapshot);
   const reduce = useReducedMotion();
@@ -192,7 +195,23 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
                 <span />
               </div>
             )}
-            <div className="ll-dialog-heading flex items-start justify-between gap-4 border-b border-rule px-5 py-4 sm:px-6" data-drawer-drag>
+            <div className={"ll-dialog-heading flex items-start justify-between gap-4 border-b border-rule px-5 py-4 sm:px-6" + (mobileBack ? " ll-dialog-heading-back" : "")} data-drawer-drag>
+              {mobileBack && (
+                <div className="ll-dialog-back md:hidden">
+                  <BackButton onClick={onBack ?? onClose} disabled={busy} />
+                  {onBack && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      disabled={busy}
+                      aria-label="Close dialog"
+                      className="inline-flex h-10 w-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-rule bg-panel text-ink-2 transition-colors hover:border-rule-hi hover:text-ink active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="min-w-0">
                 <h2 id={titleId} className="font-display break-words text-2xl leading-[1.2] text-ink">
                   {content.title}

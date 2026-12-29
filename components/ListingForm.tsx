@@ -100,6 +100,7 @@ export function ListingForm({
 
   return (
     <Dialog
+      mobileBack
       open={open}
       onClose={onDone}
       busy={busy}

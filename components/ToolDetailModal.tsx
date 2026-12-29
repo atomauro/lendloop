@@ -69,6 +69,7 @@ export function ToolDetailModal({
 
   return (
     <Dialog
+      mobileBack
       open={open}
       onClose={onClose}
       size="lg"

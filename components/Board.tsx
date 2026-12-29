@@ -23,6 +23,7 @@ import { BoardSkeleton } from "./Skeletons";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { sileo } from "sileo";
 import { LinkedTool } from "./LinkedTool";
+import { BackButton } from "./BackButton";
 import { ListingForm } from "./ListingForm";
 import { Plus } from "lucide-react";
 
@@ -96,7 +97,9 @@ function BoardInner() {
 
   if (!isSignedIn) {
     return (
-      <div data-reveal className="surface mx-auto grid max-w-3xl md:grid-cols-[auto_1fr]">
+      <div className="mx-auto max-w-3xl">
+      <div className="mb-5 flex md:mb-6"><BackButton fallback="/" label="Back to home" /></div>
+      <div data-reveal className="surface grid md:grid-cols-[auto_1fr]">
         <div className="flex items-center justify-center border-b border-rule p-8 md:border-b-0 md:border-r">
           <LoopEmblem className="h-28 w-28 text-ink" strokeWidth={3} />
         </div>
@@ -122,10 +125,11 @@ function BoardInner() {
           </div>
         </div>
       </div>
+      </div>
     );
   }
 
-  if (syncError) return <p className="text-sm text-bad">{syncError}</p>;
+  if (syncError) return <div className="space-y-4"><BackButton fallback="/" /><p className="text-sm text-bad">{syncError}</p></div>;
   if (!me) return <BoardSkeleton label="Setting up your profile…" />;
 
   const tabs: { id: Tab; label: string; icon: LucideIcon; count: number }[] = [
@@ -175,7 +179,12 @@ function BoardInner() {
         </div>
       )}
 
-      <div data-board-section className="flex min-h-12 items-center justify-between gap-3 border-y border-rule py-3 md:hidden">
+      <div data-board-section className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-y border-rule py-3 md:hidden">
+        {tab !== "tools" && (
+          <div className="flex w-full">
+            <BackButton onClick={() => setTab("tools")} label="All tools" ariaLabel="Back to all tools" />
+          </div>
+        )}
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="font-display truncate text-xl leading-tight text-ink">{tabs.find((t) => t.id === tab)?.label}</h2>
           <span className="shrink-0 rounded-full border border-rule bg-panel px-2 py-0.5 font-mono text-xs font-medium text-ink-2">

@@ -62,6 +62,7 @@ export function ReviewDialog({
 
   return (
     <Dialog
+      mobileBack
       open={open}
       onClose={onDone}
       busy={busy}

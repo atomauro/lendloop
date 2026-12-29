@@ -22,7 +22,7 @@ export function LinkedTool({ toolParam, onClose }: { toolParam: string; onClose:
 
   if (!tool) return null;
   if (borrow) {
-    return <BorrowForm open toolId={borrow.id} toolName={borrow.name} onDone={onClose} />;
+    return <BorrowForm open toolId={borrow.id} toolName={borrow.name} onDone={onClose} onBack={() => setBorrow(null)} />;
   }
   return (
     <ToolDetailModal

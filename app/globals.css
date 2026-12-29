@@ -1745,3 +1745,23 @@ select.ll-select-control::-ms-expand { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ll-strip-fade { transition: none; }
 }
+
+/* Mobile dialog navigation: Back stays reachable while scrolling the sheet. */
+@media (max-width: 767px) {
+  .ll-dialog .ll-dialog-heading.ll-dialog-heading-back {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    padding: 0.25rem 1rem 0.875rem;
+  }
+  .ll-dialog .ll-dialog-heading-back .ll-dialog-back {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .ll-dialog .ll-dialog-heading.ll-dialog-heading-back > .ll-dialog-close,
+  .ll-dialog .ll-dialog-heading.ll-dialog-heading-back > button {
+    display: none;
+  }
+}
