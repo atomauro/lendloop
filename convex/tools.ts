@@ -32,39 +32,75 @@ async function availabilityFor(ctx: QueryCtx, toolId: Id<"tools">, today: string
 }
 
 /**
- * Public, read-only board. Returns name, category, and listing photos/videos of tools
- * that can be borrowed. No owner, condition, description, or ids are exposed.
+ * Public, read-only board. Shows every live listing, including tools with current
+ * or upcoming bookings, because neighbors can still reserve other dates.
+ * Owner names are abbreviated for signed-out visitors.
  */
 export const listPublicAvailable = query({
   args: {},
   handler: async (ctx) => {
+    const viewer = await currentUser(ctx);
     const today = todayUtc();
-    const tools = await ctx.db
-      .query("tools")
-      .withIndex("by_removed", (q) => q.eq("removed", false))
-      .collect();
-    const out: {
-      name: string;
-      category: string;
-      mediaUrls: Awaited<ReturnType<typeof resolveMedia>>;
-      ownerTrusted: boolean;
-      ownerKycStatus: string;
-    }[] = [];
-    for (const tool of tools) {
-      if ((await availabilityFor(ctx, tool._id, today)) === "available") {
-        const owner = await ctx.db.get(tool.ownerId);
-        const flags = trustFlags(owner);
-        // Owner names and ids stay private on the public board; only trust seals are shown.
-        out.push({
-          name: tool.name,
-          category: tool.category,
-          mediaUrls: await resolveMedia(ctx, tool),
-          ownerTrusted: flags.trusted,
-          ownerKycStatus: flags.kycStatus,
-        });
-      }
-    }
-    return out.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+    const tools = await ctx.db.query("tools").withIndex("by_removed", (q) => q.eq("removed", false)).collect();
+    const live = tools.filter((t) => !t.removed);
+    const out = await Promise.all(live.map(async (tool) => {
+      const ownerPromise = ctx.db.get(tool.ownerId);
+      const [owner, availability, mediaUrls, social] = await Promise.all([
+        ownerPromise,
+        availabilityFor(ctx, tool._id, today),
+        resolveMedia(ctx, tool),
+        socialSummary(ctx, tool._id, viewer?._id ?? null),
+      ]);
+      const flags = trustFlags(owner);
+      const rawName = owner && !owner.banned && !owner.name.includes("@") ? owner.name.trim() : "Neighbor";
+      const parts = (rawName || "Neighbor").split(/\s+/);
+      const ownerName = viewer
+        ? parts.join(" ")
+        : parts.length > 1
+          ? parts[0] + " " + parts[parts.length - 1].slice(0, 1).toUpperCase() + "."
+          : parts[0];
+      return {
+        _id: tool._id,
+        name: tool.name,
+        category: tool.category,
+        mediaUrls,
+        availability,
+        ownerName,
+        ownerTrusted: flags.trusted,
+        ownerKycStatus: flags.kycStatus,
+        likeCount: social.likeCount,
+        avgRating: social.avgRating,
+        reviewCount: social.reviewCount,
+      };
+    }));
+    const rank = { available: 0, reserved: 1, "lent out": 2 } as const;
+    return out.sort((a, b) =>
+      rank[a.availability] - rank[b.availability] ||
+      a.category.localeCompare(b.category) ||
+      a.name.localeCompare(b.name),
+    );
+  },
+});
+
+/** Live aggregate statistics for the public home page. Contains no personal information. */
+export const getPublicStats = query({
+  args: {},
+  handler: async (ctx) => {
+    const [tools, users, returned, reviews] = await Promise.all([
+      ctx.db.query("tools").withIndex("by_removed", (q) => q.eq("removed", false)).collect(),
+      ctx.db.query("users").collect(),
+      ctx.db.query("loans").withIndex("by_status", (q) => q.eq("status", "returned")).collect(),
+      ctx.db.query("toolReviews").collect(),
+    ]);
+    return {
+      tools: tools.filter((t) => !t.removed).length,
+      verifiedNeighbors: users.filter((u) => !u.banned && (u.trustedLender || u.kycStatus === "approved")).length,
+      completedLoans: returned.length,
+      reviewCount: reviews.length,
+      avgRating: reviews.length
+        ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10
+        : null,
+    };
   },
 });
 
