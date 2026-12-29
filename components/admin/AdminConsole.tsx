@@ -1,4 +1,6 @@
 "use client";
+
+import { Select } from "@/components/Select";
 import { MediaContent } from "@/components/MediaContent";
 
 import Link from "next/link";
@@ -198,18 +200,18 @@ function Overview() {
           })}
         </div>
         <label className="sr-only" htmlFor="admin-category">Category</label>
-        <select id="admin-category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
+        <Select id="admin-category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="admin-status">Status</label>
-        <select id="admin-status" value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUSES)[number])} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
+        <Select id="admin-status" value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUSES)[number])} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
           {STATUSES.map((s) => (
             <option key={s} value={s}>{s === "all" ? "All statuses" : s}</option>
           ))}
-        </select>
+        </Select>
         {data && data.catalogEmpty && (
           <div className="ml-auto">
             <Button variant="secondary" onClick={onSeed} loading={seeding}>
@@ -432,25 +434,25 @@ function UsersTable() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search neighbors by name or email" aria-label="Search users" className="field !mt-0 pl-9" />
         </div>
-        <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="field !mt-0 !w-auto cursor-pointer text-sm">
           <option value="all">All roles</option>
           <option value="admin">Admins</option>
           <option value="user">Neighbors</option>
-        </select>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        </Select>
+        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="field !mt-0 !w-auto cursor-pointer text-sm">
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="trusted">Trusted lenders</option>
           <option value="banned">Suspended</option>
-        </select>
-        <select aria-label="KYC status" value={kyc} onChange={(e) => setKyc(e.target.value as typeof kyc)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        </Select>
+        <Select aria-label="KYC status" value={kyc} onChange={(e) => setKyc(e.target.value as typeof kyc)} className="field !mt-0 !w-auto cursor-pointer text-sm">
           <option value="all">Any KYC</option>
           <option value="approved">KYC approved</option>
           <option value="pending">KYC pending</option>
           <option value="in_review">KYC in review</option>
           <option value="declined">KYC declined</option>
           <option value="unverified">KYC unverified</option>
-        </select>
+        </Select>
       </div>
 
       {users === undefined ? (
@@ -612,10 +614,10 @@ function ToolsAndLoans() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tools or owners" aria-label="Search tools" className="field !mt-0 pl-9" />
           </div>
-          <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer text-sm">
+          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer text-sm">
             <option value="">All categories</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </Select>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
             <input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Include removed
           </label>
@@ -711,12 +713,12 @@ function ToolsAndLoans() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl">Loans</h2>
-          <select aria-label="Loan status" value={loanStatus} onChange={(e) => setLoanStatus(e.target.value as typeof loanStatus)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+          <Select aria-label="Loan status" value={loanStatus} onChange={(e) => setLoanStatus(e.target.value as typeof loanStatus)} className="field !mt-0 !w-auto cursor-pointer text-sm">
             <option value="all">All loans</option>
             <option value="active">Active</option>
             <option value="overdue">Overdue</option>
             <option value="returned">Returned</option>
-          </select>
+          </Select>
         </div>
         {loans === undefined ? (
           <LedgerSkeleton label="Loading loans…" />
@@ -759,7 +761,7 @@ export function KycReviewSelect({ userId, current }: { userId: Id<"users">; curr
   const setStatus = useMutation(api.admin.setUserKycStatus);
   const [busy, setBusy] = useState(false);
   return (
-    <select
+    <Select
       aria-label="Set KYC status"
       value={current}
       disabled={busy}
@@ -782,7 +784,7 @@ export function KycReviewSelect({ userId, current }: { userId: Id<"users">; curr
       <option value="in_review">In review</option>
       <option value="approved">Approved</option>
       <option value="declined">Declined</option>
-    </select>
+    </Select>
   );
 }
 
@@ -816,14 +818,14 @@ function KycTab() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by neighbor or session" aria-label="Search KYC" className="field !mt-0 pl-9" />
             </div>
-            <select aria-label="KYC status" value={status} onChange={(e) => setStatus(e.target.value)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+            <Select aria-label="KYC status" value={status} onChange={(e) => setStatus(e.target.value)} className="field !mt-0 !w-auto cursor-pointer text-sm">
               <option value="all">Any KYC</option>
               <option value="approved">Approved</option>
               <option value="pending">Pending</option>
               <option value="in_review">In review</option>
               <option value="declined">Declined</option>
               <option value="unverified">Unverified</option>
-            </select>
+            </Select>
           </div>
 
           <section className="space-y-3">

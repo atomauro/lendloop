@@ -1402,3 +1402,49 @@ html, body { overflow-x: clip; }
   outline-offset: 2px;
 }
 
+/* Custom select indicators */
+.ll-select {
+  position: relative;
+  align-self: center;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ll-select.is-auto {
+  display: inline-block;
+  width: auto;
+}
+.ll-select > select.ll-select-control {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none;
+  padding-left: 0.8rem;
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ll-select > select.ll-select-control.pl-9 { padding-left: 2.25rem; }
+.ll-select.is-auto > select { max-width: 100%; }
+.ll-select-chevron {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.ll-select:has(select:disabled) .ll-select-chevron { opacity: 0.5; }
+select.ll-select-control::-ms-expand { display: none; }
+@media (forced-colors: active) {
+  select.ll-select-control { appearance: auto; }
+  .ll-select-chevron { display: none; }
+}
+
+@media (min-width: 640px) {
+  .ll-select.is-sort { width: 13rem; }
+}

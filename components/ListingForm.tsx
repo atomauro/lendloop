@@ -1,5 +1,7 @@
 "use client";
 
+import { Select } from "@/components/Select";
+
 import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -135,19 +137,19 @@ export function ListingForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="label block text-ink-3">
               Category
-              <select value={category} onChange={(e) => setCategory(e.target.value as Category)} className={inputClass}>
+              <Select value={category} onChange={(e) => setCategory(e.target.value as Category)} className={inputClass}>
                 {CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="label block text-ink-3">
               Condition
-              <select value={condition} onChange={(e) => setCondition(e.target.value as Condition)} className={inputClass}>
+              <Select value={condition} onChange={(e) => setCondition(e.target.value as Condition)} className={inputClass}>
                 {CONDITIONS.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
           <label className="label block text-ink-3">

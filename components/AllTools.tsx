@@ -1,5 +1,7 @@
 "use client";
 
+import { Select } from "@/components/Select";
+
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -146,15 +148,15 @@ export function AllTools() {
           <label className="relative flex items-center">
             <span className="sr-only">Sort</span>
             <ArrowUpDown className="pointer-events-none absolute left-3 h-4 w-4 text-ink-3" aria-hidden="true" />
-            <select
+            <Select
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
-              className="field !mt-0 cursor-pointer pl-9 sm:w-44"
+              className="field !mt-0 cursor-pointer pl-9 sm:w-52"
             >
               <option value="newest">Newest</option>
               <option value="liked">Most liked</option>
               <option value="rated">Top rated</option>
-            </select>
+            </Select>
           </label>
           <button
             type="button"
@@ -220,7 +222,7 @@ export function AllTools() {
             <label className="sr-only" htmlFor="condition-filter">
               Condition
             </label>
-            <select
+            <Select
               id="condition-filter"
               value={condition}
               onChange={(e) => setCondition(e.target.value as Condition | "")}
@@ -232,7 +234,7 @@ export function AllTools() {
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
             <ToggleChip active={availableOnly} onClick={() => setAvailableOnly((v) => !v)} icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}>
               Available now
             </ToggleChip>
@@ -321,7 +323,7 @@ export function AllTools() {
           <label className="sr-only" htmlFor="condition-filter">
             Condition
           </label>
-          <select
+          <Select
             id="condition-filter"
             value={condition}
             onChange={(e) => setCondition(e.target.value as Condition | "")}
@@ -333,7 +335,7 @@ export function AllTools() {
                 {c}
               </option>
             ))}
-          </select>
+          </Select>
           <ToggleChip active={availableOnly} onClick={() => setAvailableOnly((v) => !v)} icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}>
             Available now
           </ToggleChip>
