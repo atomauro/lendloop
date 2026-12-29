@@ -1,88 +1,214 @@
 "use client";
 
-import { SignInButton, useAuth } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowLeftRight,
+  Hand,
+  Inbox,
+  LayoutGrid,
+  Library,
+  ShieldAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { AdminPanel } from "./AdminPanel";
 import { AllTools } from "./AllTools";
+import { LoopEmblem } from "./LoopEmblem";
 import { IncomingRequests, MyListings, MyLoans, MyRequests } from "./MyViews";
+import { BoardSkeleton } from "./Skeletons";
+import { VerifiedBadge } from "./VerifiedBadge";
+import { sileo } from "sileo";
+import { LinkedTool } from "./LinkedTool";
 
-type Tab = "tools" | "listings" | "requests" | "incoming" | "loans" | "admin";
+type Tab = "tools" | "listings" | "requests" | "incoming" | "loans";
+const TABS: Tab[] = ["tools", "listings", "requests", "incoming", "loans"];
 
 export function Board() {
+  return (
+    <Suspense fallback={<BoardSkeleton label="Loading the board…" />}>
+      <BoardInner />
+    </Suspense>
+  );
+}
+
+function BoardInner() {
   const { isLoaded, isSignedIn } = useAuth();
   const { isAuthenticated } = useConvexAuth();
   const storeUser = useMutation(api.users.store);
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
-  const [tab, setTab] = useState<Tab>("tools");
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tabParam = params.get("tab");
+  const tab: Tab = (TABS as string[]).includes(tabParam ?? "") ? (tabParam as Tab) : "tools";
+  const setTab = (next: Tab) => {
+    const q = new URLSearchParams(params.toString());
+    q.delete("view");
+    q.delete("tool");
+    q.delete("review");
+    if (next === "tools") q.delete("tab");
+    else q.set("tab", next);
+    const qs = q.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const [syncError, setSyncError] = useState<string | null>(null);
+  const reduce = useReducedMotion();
+
+  const tools = useQuery(api.tools.listAll, isAuthenticated ? {} : "skip");
+  const listings = useQuery(api.tools.myListings, isAuthenticated ? {} : "skip");
+  const requests = useQuery(api.requests.myRequests, isAuthenticated ? {} : "skip");
+  const incoming = useQuery(api.requests.incomingRequests, isAuthenticated ? {} : "skip");
+  const loans = useQuery(api.loans.myLoans, isAuthenticated ? {} : "skip");
+
+  const toolParam = params.get("tool");
+  const closeLinkedTool = useCallback(() => {
+    const q = new URLSearchParams(params.toString());
+    q.delete("tool");
+    const qs = q.toString();
+    router.replace(qs ? pathname + "?" + qs : pathname, { scroll: false });
+  }, [params, pathname, router]);
+
+  const legacyAdminView = params.get("view") === "admin";
+  const isAdminUser = me?.role === "admin";
+
+  useEffect(() => {
+    if (legacyAdminView && isAdminUser) router.replace("/admin");
+  }, [legacyAdminView, isAdminUser, router]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    storeUser({}).catch(() => setSyncError("Could not load your profile. Refresh to try again."));
+    storeUser({}).catch(() => {
+      const message = "Could not load your profile. Refresh to try again.";
+      setSyncError(message);
+      sileo.error({ title: "Profile unavailable", description: message });
+    });
   }, [isAuthenticated, storeUser]);
 
-  if (!isLoaded) return <p className="text-sm text-ink/60">Loading...</p>;
+  if (!isLoaded) return <BoardSkeleton label="Checking your account…" />;
 
   if (!isSignedIn) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-ink/10 bg-white p-8 text-center">
-        <h1 className="text-2xl font-semibold">Sign in to lend or borrow</h1>
-        <p className="mt-2 text-sm text-ink/70">
-          The board, your listings, and requests are only available to signed-in neighbors.
-        </p>
-        <SignInButton mode="modal">
-          <button className="mt-6 rounded-full bg-moss px-6 py-2.5 font-medium text-white hover:bg-moss-dark">
-            Sign in
-          </button>
-        </SignInButton>
+      <div data-reveal className="surface mx-auto grid max-w-3xl md:grid-cols-[auto_1fr]">
+        <div className="flex items-center justify-center border-b border-rule p-8 md:border-b-0 md:border-r">
+          <LoopEmblem className="h-28 w-28 text-ink" strokeWidth={3} />
+        </div>
+        <div className="p-8 md:p-10">
+          <p className="label text-acc">Members only</p>
+          <h1 className="font-display mt-3 text-4xl leading-none">Sign in to lend or borrow</h1>
+          <p className="mt-3 text-sm leading-relaxed text-ink-2">
+            The board, your listings, and requests are only available to signed-in neighbors.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              href="/sign-in"
+              className="inline-flex items-center gap-3 rounded-lg border border-acc bg-acc px-6 py-3 text-sm font-bold text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
+            >
+              Sign in <span aria-hidden>→</span>
+            </Link>
+            <Link
+              href="/sign-up"
+              className="inline-flex items-center rounded-lg border border-rule bg-elev px-6 py-3 text-sm font-semibold text-ink transition-colors hover:border-rule-hi"
+            >
+              Sign up
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
 
-  if (syncError) return <p className="text-sm text-clay">{syncError}</p>;
-  if (!me) return <p className="text-sm text-ink/60">Setting up your profile...</p>;
+  if (syncError) return <p className="text-sm text-bad">{syncError}</p>;
+  if (!me) return <BoardSkeleton label="Setting up your profile…" />;
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "tools", label: "All tools" },
-    { id: "listings", label: "My listings" },
-    { id: "requests", label: "My requests" },
-    { id: "incoming", label: "Incoming requests" },
-    { id: "loans", label: "Loans" },
-    ...(me.role === "admin" ? [{ id: "admin" as Tab, label: "Admin" }] : []),
+  const tabs: { id: Tab; label: string; icon: LucideIcon; count: number }[] = [
+    { id: "tools", label: "All tools", icon: LayoutGrid, count: tools?.length ?? 0 },
+    { id: "listings", label: "My listings", icon: Library, count: listings?.length ?? 0 },
+    { id: "requests", label: "My requests", icon: Hand, count: requests?.length ?? 0 },
+    {
+      id: "incoming",
+      label: "Incoming",
+      icon: Inbox,
+      count: incoming?.filter((r) => r.status === "pending").length ?? 0,
+    },
+    { id: "loans", label: "Loans", icon: ArrowLeftRight, count: loans?.filter((l) => l.status === "active").length ?? 0 },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Hi {me.name}</h1>
-        <p className="text-sm text-ink/60">
+    <div className="space-y-8">
+      <div data-reveal className="ll-hero grid gap-4 border-b border-rule pb-6 md:grid-cols-[1fr_auto] md:items-end">
+        <div>
+          <p className="label text-acc">The board</p>
+          <h1 className="font-display mt-2 text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95]">
+            Hi <span className="hero-accent">{me.name}</span>
+          </h1>
+        </div>
+        <p className="label flex flex-wrap items-center gap-2 text-ink-3">
           {me.role === "admin" ? "Admin" : "Neighbor"}
           {me.trustedLender ? " · Trusted lender" : ""}
+          <VerifiedBadge trusted={me.trustedLender} kycStatus={me.kycStatus} size={16} />
         </p>
       </div>
-      <div role="tablist" className="flex flex-wrap gap-2 border-b border-ink/10 pb-3">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`rounded-full px-4 py-1.5 text-sm ${
-              tab === t.id ? "bg-ink text-white" : "bg-white text-ink/70 hover:text-ink"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+
+      {me.banned && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-bad-border bg-bad-bg px-4 py-3 text-sm text-bad">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            Your account is suspended, so listing, borrowing, likes, comments, and reviews are paused.
+            {me.banReason ? ` Reason: ${me.banReason}` : ""}
+          </p>
+        </div>
+      )}
+
+      <div data-reveal role="tablist" aria-label="Board sections" className="board-tabs flex gap-1 overflow-x-auto border-b border-rule">
+        {tabs.map((t) => {
+          const active = tab === t.id;
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.id)}
+              className={`relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-3 pb-3 pt-1.5 font-mono text-[0.72rem] uppercase tracking-[0.12em] transition-colors ${
+                active ? "text-acc" : "text-ink-2 hover:text-ink"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{t.label}</span>
+              {t.count > 0 && (
+                <span className={`tab-count ${active ? "is-active" : ""}`}>{t.count > 99 ? "99+" : t.count}</span>
+              )}
+              {active && (
+                <motion.span
+                  layoutId="board-tab"
+                  className="absolute inset-x-1 bottom-0 h-[3px] rounded-full bg-acc"
+                  transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 38 }}
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
-      {tab === "tools" && <AllTools />}
-      {tab === "listings" && <MyListings />}
-      {tab === "requests" && <MyRequests />}
-      {tab === "incoming" && <IncomingRequests />}
-      {tab === "loans" && <MyLoans />}
-      {tab === "admin" && me.role === "admin" && <AdminPanel />}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={reduce ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+        >
+          {tab === "tools" && <AllTools />}
+          {tab === "listings" && <MyListings />}
+          {tab === "requests" && <MyRequests />}
+          {tab === "incoming" && <IncomingRequests />}
+          {tab === "loans" && <MyLoans />}
+        </motion.div>
+      </AnimatePresence>
+      {toolParam && <LinkedTool key={toolParam} toolParam={toolParam} onClose={closeLinkedTool} />}
     </div>
   );
 }

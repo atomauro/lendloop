@@ -1,87 +1,158 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { errorMessage, formatDate, timeAgo, type Category, type Condition } from "@/lib/constants";
+import { formatDate, timeAgo, type Category, type Condition } from "@/lib/constants";
+import { CategoryIcon } from "./CategoryIcon";
+import { ReviewDialog } from "./ReviewDialog";
+import { LikeButton, RatingBadge, Stars } from "./SocialBits";
+import { ToolCover } from "./ToolCover";
+import { ArrowLeftRight, Hand, Inbox, Library, Plus, Star } from "lucide-react";
 import { ListingForm, type ListingDraft } from "./ListingForm";
-import { Badge, Button, Card, Empty, statusTone } from "./ui";
+import { LedgerSkeleton, ToolCardsSkeleton } from "./Skeletons";
+import { EmptyState } from "./EmptyState";
+import { KycCard } from "./KycCard";
+import { VerifiedBadge } from "./VerifiedBadge";
+import { Badge, Button, Card, SectionTitle, statusTone } from "./ui";
+import { useActions } from "./useActions";
+import { LoanTimeline, PickupWindowPill } from "./LoanTimeline";
+import { useRouter, useSearchParams } from "next/navigation";
 
-function useAction() {
-  const [error, setError] = useState<string | null>(null);
-  async function run(fn: () => Promise<unknown>) {
-    setError(null);
-    try {
-      await fn();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-  return { error, run };
+function ActionError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-lg border border-bad-border bg-bad-bg px-3 py-2 text-sm text-bad">
+      {error}
+    </p>
+  );
 }
 
 export function MyListings() {
   const listings = useQuery(api.tools.myListings, {});
   const remove = useMutation(api.tools.remove);
   const [editing, setEditing] = useState<ListingDraft | "new" | null>(null);
-  const { error, run } = useAction();
+  const [formOpen, setFormOpen] = useState(false);
+  const [formSession, setFormSession] = useState(0);
+  const { error, ask, dialog } = useActions();
+  const reduce = useReducedMotion();
+
+  function openForm(next: ListingDraft | "new") {
+    setEditing(next);
+    setFormSession((n) => n + 1);
+    setFormOpen(true);
+  }
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">My listings</h2>
-        {editing === null && <Button onClick={() => setEditing("new")}>List a tool</Button>}
+    <section className="space-y-5">
+      <SectionTitle meta={listings ? `${listings.length} of yours` : undefined}>My listings</SectionTitle>
+      <KycCard />
+      <div className="flex items-center justify-end">
+        <Button onClick={() => openForm("new")}>+ List a tool</Button>
       </div>
       {editing !== null && (
-        <ListingForm initial={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+        <ListingForm
+          key={formSession}
+          open={formOpen}
+          initial={editing === "new" ? undefined : editing}
+          onDone={() => setFormOpen(false)}
+        />
       )}
-      {error && <p className="text-sm text-clay">{error}</p>}
+      {dialog}
+      <ActionError error={error} />
       {listings === undefined ? (
-        <p className="text-sm text-ink/60">Loading...</p>
+        <ToolCardsSkeleton variant="mine" label="Loading your listings…" />
       ) : listings.length === 0 ? (
-        <Empty>You have not listed any tools yet.</Empty>
+        <EmptyState
+          icon={Library}
+          title="You have not listed any tools yet"
+          description="Share something that sits unused in your garage. Neighbors can ask for the dates they need, and you decide who borrows it."
+          action={{ label: "List a tool", onClick: () => openForm("new"), icon: Plus }}
+        />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {listings.map((tool) => (
-            <li key={tool._id}>
-              <Card className="space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-medium">{tool.name}</p>
-                    <p className="text-xs uppercase tracking-wide text-moss">{tool.category}</p>
+        <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {listings.map((tool, i) => (
+              <motion.li
+                layout
+                key={tool._id}
+                initial={reduce ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.32, delay: Math.min(i, 9) * 0.04 }}
+                className="tool-card group flex flex-col overflow-hidden"
+              >
+                <div className="relative">
+                  <ToolCover media={tool.mediaUrls} category={tool.category} name={tool.name} />
+                  <span className="label category-tag absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 !bg-elev/90 backdrop-blur-sm">
+                    <CategoryIcon category={tool.category} className="h-3.5 w-3.5" />
+                    {tool.category}
+                  </span>
+                  <div className="absolute right-2.5 top-2.5">
+                    <LikeButton floating toolId={tool._id} toolName={tool.name} liked={tool.likedByMe} count={tool.likeCount} />
                   </div>
-                  <Badge tone={statusTone(tool.availability)}>{tool.availability}</Badge>
                 </div>
-                <p className="text-sm text-ink/70">{tool.description}</p>
-                <p className="text-xs text-ink/60">Condition: {tool.condition}</p>
-                <div className="flex gap-2 pt-1">
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      setEditing({
-                        _id: tool._id,
-                        name: tool.name,
-                        category: tool.category as Category,
-                        condition: tool.condition as Condition,
-                        description: tool.description,
-                      })
-                    }
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      if (confirm(`Delete "${tool.name}"?`)) run(() => remove({ toolId: tool._id }));
-                    }}
-                  >
-                    Delete
-                  </Button>
+                <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-display text-xl leading-[1.2]">{tool.name}</p>
+                    <RatingBadge avg={tool.avgRating} count={tool.reviewCount} className="mt-1 shrink-0" />
+                  </div>
+                  <div className="mt-3">
+                    <Badge tone={statusTone(tool.availability)}>{tool.availability}</Badge>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-2">{tool.description}</p>
+                  <p className="mono mt-3 text-[0.7rem] text-ink-3">
+                    <span className="uppercase tracking-[0.12em] text-ink-3">Cond. </span>
+                    {tool.condition}
+                  </p>
+                  <div className="mt-auto flex gap-2 pt-4">
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        openForm({
+                          _id: tool._id,
+                          name: tool.name,
+                          category: tool.category as Category,
+                          condition: tool.condition as Condition,
+                          description: tool.description,
+                          media: tool.media,
+                          mediaUrls: tool.mediaUrls,
+                        })
+                      }
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() =>
+                        ask(
+                          `remove-${tool._id}`,
+                          () => remove({ toolId: tool._id }),
+                          {
+                            loading: "Removing listing",
+                            success: "Listing removed",
+                            error: "Could not remove listing",
+                            description: tool.name,
+                          },
+                          {
+                            title: "Remove this listing?",
+                            description: `“${tool.name}” will be taken off the shelf, and any pending requests for it will be cancelled.`,
+                            confirmLabel: "Remove listing",
+                            cancelLabel: "Keep listing",
+                            danger: true,
+                          },
+                        )
+                      }
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 </div>
-              </Card>
-            </li>
-          ))}
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ul>
       )}
     </section>
@@ -91,32 +162,79 @@ export function MyListings() {
 export function MyRequests() {
   const requests = useQuery(api.requests.myRequests, {});
   const cancel = useMutation(api.requests.cancel);
-  const { error, run } = useAction();
+  const { error, pending, ask, dialog } = useActions();
+  const [reviewing, setReviewing] = useState<{ id: Id<"requests">; name: string } | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">My requests</h2>
-      {error && <p className="text-sm text-clay">{error}</p>}
+    <section className="space-y-5">
+      <SectionTitle meta={requests ? `${requests.length} sent` : undefined}>My requests</SectionTitle>
+      <ActionError error={error} />
       {requests === undefined ? (
-        <p className="text-sm text-ink/60">Loading...</p>
+        <LedgerSkeleton label="Loading your requests…" />
       ) : requests.length === 0 ? (
-        <Empty>You have not asked to borrow anything yet.</Empty>
+        <EmptyState
+          icon={Hand}
+          title="You have not asked to borrow anything yet"
+          description="Find a tool in the catalog, pick your dates on the calendar, and send the owner a request."
+          action={{ label: "Browse catalog", href: "/board?tab=tools" }}
+        />
       ) : (
         <ul className="space-y-2">
           {requests.map((r) => (
             <li key={r._id}>
               <Card className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium">{r.toolName}</p>
-                  <p className="text-xs text-ink/60">
-                    {formatDate(r.startDate)} to {formatDate(r.endDate)} · from {r.lenderName}
+                  <p className="font-display text-2xl leading-[1.15]">{r.toolName}</p>
+                  <p className="mono mt-1 text-[0.72rem] text-ink-3">
+                    {formatDate(r.startDate)} → {formatDate(r.endDate)} · from {r.lenderName}{" "}
+                    <VerifiedBadge trusted={r.lenderTrusted} kycStatus={r.lenderKycStatus} size={14} compactKyc />
                     {r.loanStatus === "returned" ? " · returned" : ""}
                   </p>
+                  <div className="mt-2"><PickupWindowPill value={r.pickupWindow} /></div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                  {r.loanStatus === "returned" &&
+                    (r.reviewed ? (
+                      <span className="mono inline-flex items-center gap-1 text-[0.68rem] text-ink-3">
+                        <Stars value={r.reviewRating ?? 0} className="h-3.5 w-3.5" /> Reviewed
+                      </span>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setReviewing({ id: r._id, name: r.toolName });
+                          setReviewOpen(true);
+                        }}
+                      >
+                        <Star className="h-4 w-4" aria-hidden="true" /> Rate & Review
+                      </Button>
+                    ))}
                   {r.status === "pending" && (
-                    <Button variant="secondary" onClick={() => run(() => cancel({ requestId: r._id }))}>
+                    <Button
+                      variant="secondary"
+                      disabled={pending !== null}
+                      onClick={() =>
+                        ask(
+                          `cancel-${r._id}`,
+                          () => cancel({ requestId: r._id }),
+                          {
+                            loading: "Cancelling request",
+                            success: "Request cancelled",
+                            error: "Could not cancel request",
+                            description: r.toolName,
+                          },
+                          {
+                            title: "Cancel this request?",
+                            description: `Your request to borrow “${r.toolName}” from ${formatDate(r.startDate)} to ${formatDate(r.endDate)} will be withdrawn.`,
+                            confirmLabel: "Cancel request",
+                            cancelLabel: "Keep request",
+                            danger: true,
+                          },
+                        )
+                      }
+                    >
                       Cancel
                     </Button>
                   )}
@@ -126,6 +244,16 @@ export function MyRequests() {
           ))}
         </ul>
       )}
+      {dialog}
+      {reviewing && (
+        <ReviewDialog
+          key={reviewing.id}
+          open={reviewOpen}
+          requestId={reviewing.id}
+          toolName={reviewing.name}
+          onDone={() => setReviewOpen(false)}
+        />
+      )}
     </section>
   );
 }
@@ -134,36 +262,87 @@ export function IncomingRequests() {
   const requests = useQuery(api.requests.incomingRequests, {});
   const approve = useMutation(api.requests.approve);
   const decline = useMutation(api.requests.decline);
-  const { error, run } = useAction();
+  const { error, pending, run, ask, dialog } = useActions();
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Incoming requests</h2>
-      {error && <p className="text-sm text-clay">{error}</p>}
+    <section className="space-y-5">
+      <SectionTitle
+        meta={requests ? `${requests.filter((r) => r.status === "pending").length} waiting on you` : undefined}
+      >
+        Incoming requests
+      </SectionTitle>
+      <ActionError error={error} />
       {requests === undefined ? (
-        <p className="text-sm text-ink/60">Loading...</p>
+        <LedgerSkeleton label="Loading incoming requests…" />
       ) : requests.length === 0 ? (
-        <Empty>No one has asked to borrow your tools yet.</Empty>
+        <EmptyState
+          icon={Inbox}
+          title="No one has asked to borrow your tools yet"
+          description="Requests from neighbors land here. Clear photos and a short description help your listings get noticed."
+          action={{ label: "See my listings", href: "/board?tab=listings" }}
+        />
       ) : (
         <ul className="space-y-2">
           {requests.map((r) => (
             <li key={r._id}>
               <Card className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium">
-                    {r.borrowerName} wants {r.toolName}
+                <div className="min-w-0">
+                  <p className="font-display text-2xl leading-[1.15]">
+                    {r.borrowerName}{" "}
+                    <VerifiedBadge trusted={r.borrowerTrusted} kycStatus={r.borrowerKycStatus} size={15} compactKyc />{" "}
+                    <span className="font-normal text-ink-3">wants</span> {r.toolName}
                   </p>
-                  <p className="text-xs text-ink/60">
-                    {formatDate(r.startDate)} to {formatDate(r.endDate)}
+                  <p className="mono mt-1 text-[0.72rem] text-ink-3">
+                    {formatDate(r.startDate)} → {formatDate(r.endDate)}
                   </p>
-                  {r.message && <p className="mt-1 text-sm text-ink/70">&ldquo;{r.message}&rdquo;</p>}
+                  <div className="mt-2"><PickupWindowPill value={r.pickupWindow} /></div>
+                  {r.message && (
+                    <p className="mt-2 border-l-2 border-acc/50 pl-3 text-sm leading-relaxed text-ink-2">
+                      &ldquo;{r.message}&rdquo;
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <Badge tone={statusTone(r.status)}>{r.status}</Badge>
                   {r.status === "pending" && (
                     <>
-                      <Button onClick={() => run(() => approve({ requestId: r._id }))}>Approve</Button>
-                      <Button variant="danger" onClick={() => run(() => decline({ requestId: r._id }))}>
+                      <Button
+                        loading={pending === `approve-${r._id}`}
+                        disabled={pending !== null}
+                        onClick={() =>
+                          run(`approve-${r._id}`, () => approve({ requestId: r._id }), {
+                            loading: "Approving request",
+                            success: "Request approved",
+                            error: "Could not approve request",
+                            successDescription: `${r.borrowerName} can borrow ${r.toolName}.`,
+                          })
+                        }
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="danger"
+                        disabled={pending !== null}
+                        onClick={() =>
+                          ask(
+                            `decline-${r._id}`,
+                            () => decline({ requestId: r._id }),
+                            {
+                              loading: "Declining request",
+                              success: "Request declined",
+                              error: "Could not decline request",
+                              description: `${r.borrowerName} · ${r.toolName}`,
+                            },
+                            {
+                              title: "Decline this request?",
+                              description: `${r.borrowerName} asked to borrow “${r.toolName}” from ${formatDate(r.startDate)} to ${formatDate(r.endDate)}.`,
+                              confirmLabel: "Decline request",
+                              cancelLabel: "Keep request",
+                              danger: true,
+                            },
+                          )
+                        }
+                      >
                         Decline
                       </Button>
                     </>
@@ -174,6 +353,7 @@ export function IncomingRequests() {
           ))}
         </ul>
       )}
+      {dialog}
     </section>
   );
 }
@@ -185,9 +365,10 @@ export function LoanActivity({
 }) {
   if (activity.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-0.5 border-t border-ink/5 pt-2 text-xs text-ink/60">
+    <ul className="mono mt-3 space-y-0.5 border-t border-rule pt-2 text-[0.7rem] text-ink-3">
       {activity.map((a, i) => (
-        <li key={i} className={a.status === "failed" ? "text-clay" : ""}>
+        <li key={i} className={a.status === "failed" ? "text-bad" : ""}>
+          <span className="text-ink-3">↳ </span>
           {a.summary} · {timeAgo(a.at)}
         </li>
       ))}
@@ -198,16 +379,47 @@ export function LoanActivity({
 export function MyLoans() {
   const loans = useQuery(api.loans.myLoans, {});
   const markReturned = useMutation(api.loans.markReturned);
-  const { error, run } = useAction();
+  const { error, pending, ask, dialog } = useActions();
+  const [reviewing, setReviewing] = useState<{ id: Id<"requests">; name: string } | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const reviewParam = searchParams.get("review");
+
+  const [handledReview, setHandledReview] = useState<string | null>(null);
+  if (reviewParam !== handledReview && (!reviewParam || loans)) {
+    setHandledReview(reviewParam);
+    const loan = reviewParam
+      ? loans?.find(
+          (l) => l.requestId === reviewParam && l.role === "borrower" && l.status === "returned" && !l.reviewed,
+        )
+      : undefined;
+    if (loan) {
+      setReviewing({ id: loan.requestId, name: loan.toolName });
+      setReviewOpen(true);
+    }
+  }
+  useEffect(() => {
+    if (reviewParam && loans && handledReview === reviewParam) {
+      router.replace("/board?tab=loans", { scroll: false });
+    }
+  }, [reviewParam, loans, router, handledReview]);
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Loans</h2>
-      {error && <p className="text-sm text-clay">{error}</p>}
+    <section className="space-y-5">
+      <SectionTitle meta={loans ? `${loans.filter((l) => l.status === "active").length} out now` : undefined}>
+        Loans
+      </SectionTitle>
+      <ActionError error={error} />
       {loans === undefined ? (
-        <p className="text-sm text-ink/60">Loading...</p>
+        <LedgerSkeleton label="Loading loans…" />
       ) : loans.length === 0 ? (
-        <Empty>No loans yet. Approved requests show up here.</Empty>
+        <EmptyState
+          icon={ArrowLeftRight}
+          title="No loans yet"
+          description="Approved requests show up here, with dates, return status, and reminders."
+          action={{ label: "Browse catalog", href: "/board?tab=tools" }}
+        />
       ) : (
         <ul className="space-y-2">
           {loans.map((loan) => (
@@ -215,27 +427,87 @@ export function MyLoans() {
               <Card>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium">{loan.toolName}</p>
-                    <p className="text-xs text-ink/60">
-                      {loan.role === "lender" ? `Lent to ${loan.borrowerName}` : `Borrowed from ${loan.lenderName}`} ·{" "}
-                      {formatDate(loan.startDate)} to {formatDate(loan.endDate)}
+                    <p className="font-display text-2xl leading-[1.15]">{loan.toolName}</p>
+                    <p className="mono mt-1 text-[0.72rem] text-ink-3">
+                      {loan.role === "lender" ? `Lent to ${loan.borrowerName}` : `Borrowed from ${loan.lenderName}`}{" "}
+                      <VerifiedBadge
+                        trusted={loan.role === "lender" ? loan.borrowerTrusted : loan.lenderTrusted}
+                        kycStatus={loan.role === "lender" ? loan.borrowerKycStatus : loan.lenderKycStatus}
+                        size={14}
+                        compactKyc
+                      />{" "}
+                      ·{" "}
+                      {formatDate(loan.startDate)} → {formatDate(loan.endDate)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {loan.overdue && <Badge tone="bad">overdue</Badge>}
-                    <Badge tone={loan.status === "returned" ? "good" : "neutral"}>{loan.status}</Badge>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Badge tone={statusTone(loan.status)}>{loan.status}</Badge>
+                    {loan.status === "returned" &&
+                      loan.role === "borrower" &&
+                      (loan.reviewed ? (
+                        <span className="mono inline-flex items-center gap-1 text-[0.68rem] text-ink-3">
+                          <Star className="h-3.5 w-3.5 fill-current text-star" aria-hidden="true" /> Reviewed
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setReviewing({ id: loan.requestId, name: loan.toolName });
+                            setReviewOpen(true);
+                          }}
+                        >
+                          <Star className="h-4 w-4" aria-hidden="true" /> Rate & Review
+                        </Button>
+                      ))}
                     {loan.status === "active" && loan.role === "lender" && (
-                      <Button onClick={() => run(() => markReturned({ loanId: loan._id as Id<"loans"> }))}>
+                      <Button
+                        disabled={pending !== null}
+                        onClick={() =>
+                          ask(
+                            `return-${loan._id}`,
+                            () => markReturned({ loanId: loan._id as Id<"loans"> }),
+                            {
+                              loading: "Marking as returned",
+                              success: "Tool returned",
+                              error: "Could not mark as returned",
+                              successDescription: `${loan.toolName} has been marked as returned.`,
+                            },
+                            {
+                              title: "Mark this tool as returned?",
+                              description: `Confirm that ${loan.borrowerName} has brought back “${loan.toolName}”. This closes the loan.`,
+                              confirmLabel: "Mark returned",
+                              cancelLabel: "Not yet",
+                            },
+                          )
+                        }
+                      >
                         Mark returned
                       </Button>
                     )}
                   </div>
                 </div>
+                {loan.status === "active" && (
+                  <LoanTimeline
+                    loan={loan}
+                    canRemind={loan.role === "lender"}
+                    borrowerName={loan.borrowerName}
+                  />
+                )}
                 <LoanActivity activity={loan.activity} />
               </Card>
             </li>
           ))}
         </ul>
+      )}
+      {dialog}
+      {reviewing && (
+        <ReviewDialog
+          key={reviewing.id}
+          open={reviewOpen}
+          requestId={reviewing.id}
+          toolName={reviewing.name}
+          onDone={() => setReviewOpen(false)}
+        />
       )}
     </section>
   );

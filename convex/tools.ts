@@ -3,9 +3,21 @@ import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { categoryValidator, conditionValidator } from "./schema";
-import { currentUser, isAdmin, requireAdmin, requireUser } from "./lib/auth";
+import { currentUser, isAdmin, requireActiveUser, requireAdmin, trustFlags } from "./lib/auth";
 import { todayUtc } from "./lib/dates";
 import { cleanText } from "./lib/validate";
+import { deleteDetachedMedia, resolveMedia, validateMedia, type MediaItem } from "./lib/media";
+import { socialSummary } from "./social";
+import { notifyUser } from "./notifications";
+
+export const mediaValidator = v.array(
+  v.object({
+    storageId: v.optional(v.id("_storage")),
+    url: v.optional(v.string()),
+    kind: v.union(v.literal("image"), v.literal("video")),
+    name: v.optional(v.string()),
+  }),
+);
 
 type Availability = "available" | "lent out" | "reserved";
 
@@ -20,8 +32,8 @@ async function availabilityFor(ctx: QueryCtx, toolId: Id<"tools">, today: string
 }
 
 /**
- * Public, read-only board. Returns only name and category of tools that can be borrowed.
- * No owner, condition, description, or ids are exposed.
+ * Public, read-only board. Returns name, category, and listing photos/videos of tools
+ * that can be borrowed. No owner, condition, description, or ids are exposed.
  */
 export const listPublicAvailable = query({
   args: {},
@@ -31,10 +43,25 @@ export const listPublicAvailable = query({
       .query("tools")
       .withIndex("by_removed", (q) => q.eq("removed", false))
       .collect();
-    const out: { name: string; category: string }[] = [];
+    const out: {
+      name: string;
+      category: string;
+      mediaUrls: Awaited<ReturnType<typeof resolveMedia>>;
+      ownerTrusted: boolean;
+      ownerKycStatus: string;
+    }[] = [];
     for (const tool of tools) {
       if ((await availabilityFor(ctx, tool._id, today)) === "available") {
-        out.push({ name: tool.name, category: tool.category });
+        const owner = await ctx.db.get(tool.ownerId);
+        const flags = trustFlags(owner);
+        // Owner names and ids stay private on the public board; only trust seals are shown.
+        out.push({
+          name: tool.name,
+          category: tool.category,
+          mediaUrls: await resolveMedia(ctx, tool),
+          ownerTrusted: flags.trusted,
+          ownerKycStatus: flags.kycStatus,
+        });
       }
     }
     return out.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
@@ -58,6 +85,7 @@ export const listAll = query({
       const owner = await ctx.db.get(tool.ownerId);
       rows.push({
         _id: tool._id,
+        _creationTime: tool._creationTime,
         name: tool.name,
         category: tool.category,
         condition: tool.condition,
@@ -65,10 +93,14 @@ export const listAll = query({
         availability: await availabilityFor(ctx, tool._id, today),
         ownerName: owner?.name ?? "Neighbor",
         ownerTrusted: owner?.trustedLender ?? false,
+        ownerKycStatus: owner?.kycStatus ?? "unverified",
         isMine: tool.ownerId === me._id,
+        media: tool.media ?? [],
+        mediaUrls: await resolveMedia(ctx, tool),
+        ...(await socialSummary(ctx, tool._id, me._id)),
       });
     }
-    return rows.sort((a, b) => a.name.localeCompare(b.name));
+    return rows.sort((a, b) => b._creationTime - a._creationTime || a.name.localeCompare(b.name));
   },
 });
 
@@ -84,7 +116,12 @@ export const myListings = query({
       .collect();
     const rows = [];
     for (const tool of tools.filter((t) => !t.removed)) {
-      rows.push({ ...pick(tool), availability: await availabilityFor(ctx, tool._id, today) });
+      rows.push({
+        ...pick(tool),
+        mediaUrls: await resolveMedia(ctx, tool),
+        availability: await availabilityFor(ctx, tool._id, today),
+        ...(await socialSummary(ctx, tool._id, me._id)),
+      });
     }
     return rows.sort((a, b) => b._creationTime - a._creationTime);
   },
@@ -98,6 +135,7 @@ function pick(tool: Doc<"tools">) {
     category: tool.category,
     condition: tool.condition,
     description: tool.description,
+    media: tool.media ?? [],
   };
 }
 
@@ -106,36 +144,87 @@ const listingFields = {
   category: categoryValidator,
   condition: conditionValidator,
   description: v.string(),
+  media: v.optional(mediaValidator),
 };
+
+/** Short-lived upload URL for listing photos and videos. Signed-in neighbors only. */
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireActiveUser(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/** Signed-in detail for one listing, used by the tool detail view. */
+export const getDetail = query({
+  args: { toolId: v.id("tools") },
+  handler: async (ctx, { toolId }) => {
+    const me = await currentUser(ctx);
+    if (!me) return null;
+    const tool = await ctx.db.get(toolId);
+    if (!tool || tool.removed) return null;
+    const owner = await ctx.db.get(tool.ownerId);
+    return {
+      _id: tool._id,
+      name: tool.name,
+      category: tool.category,
+      condition: tool.condition,
+      description: tool.description,
+      availability: await availabilityFor(ctx, tool._id, todayUtc()),
+      ownerName: owner?.name ?? "Neighbor",
+      ownerTrusted: owner?.trustedLender ?? false,
+      ownerKycStatus: owner?.kycStatus ?? "unverified",
+      isMine: tool.ownerId === me._id,
+      mediaUrls: await resolveMedia(ctx, tool),
+      ...(await socialSummary(ctx, tool._id, me._id)),
+    };
+  },
+});
 
 export const create = mutation({
   args: listingFields,
   handler: async (ctx, args) => {
-    const me = await requireUser(ctx);
-    return await ctx.db.insert("tools", {
+    const me = await requireActiveUser(ctx);
+    const name = cleanText(args.name, "Name", 2, 80);
+    const toolId = await ctx.db.insert("tools", {
       ownerId: me._id,
-      name: cleanText(args.name, "Name", 2, 80),
+      name,
       category: args.category,
       condition: args.condition,
       description: cleanText(args.description, "Description", 5, 500),
       removed: false,
+      media: await validateMedia(ctx, args.media as MediaItem[] | undefined),
     });
+    await notifyUser(ctx, me._id, {
+      type: "tool_published",
+      title: "Your listing is live",
+      body: name + " is now on the board. Neighbors can find it and request to borrow it.",
+      href: "/board?tool=" + toolId,
+    });
+    return toolId;
   },
 });
 
 export const update = mutation({
   args: { toolId: v.id("tools"), ...listingFields },
   handler: async (ctx, args) => {
-    const me = await requireUser(ctx);
+    const me = await requireActiveUser(ctx);
     const tool = await ctx.db.get(args.toolId);
     if (!tool || tool.removed) throw new ConvexError("Listing not found.");
-    if (tool.ownerId !== me._id) throw new ConvexError("You can only edit your own listings.");
+    if (tool.ownerId !== me._id && !isAdmin(me)) {
+      throw new ConvexError("You can only edit your own listings.");
+    }
+    const media = await validateMedia(ctx, args.media as MediaItem[] | undefined);
     await ctx.db.patch(tool._id, {
       name: cleanText(args.name, "Name", 2, 80),
       category: args.category,
       condition: args.condition,
       description: cleanText(args.description, "Description", 5, 500),
+      // Omitting media leaves the existing photos untouched.
+      ...(media !== undefined ? { media } : {}),
     });
+    if (media !== undefined) await deleteDetachedMedia(ctx, tool.media, media);
   },
 });
 
@@ -146,7 +235,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { toolId: v.id("tools") },
   handler: async (ctx, { toolId }) => {
-    const me = await requireUser(ctx);
+    const me = await requireActiveUser(ctx);
     const tool = await ctx.db.get(toolId);
     if (!tool || tool.removed) throw new ConvexError("Listing not found.");
     const byAdmin = isAdmin(me) && tool.ownerId !== me._id;
