@@ -5,6 +5,7 @@ import { requireAdmin } from "./lib/auth";
 import { todayUtc } from "./lib/dates";
 import type { MediaItem } from "./lib/media";
 import { PICKUP_WINDOWS } from "./lib/loanTiming";
+import { ensureCategoryCoverage, isStarterNeighbor, seedStarterActivity } from "./lib/starterActivity";
 import { optimizedVideo, wikimediaThumbnail } from "./lib/wikimedia";
 
 /**
@@ -111,7 +112,10 @@ async function enrichDemo(ctx: MutationCtx) {
     const row = allTools.find((x) => x.name === t.name && x.ownerId === ownerId);
     if (!row) continue;
     const patch: Partial<Doc<"tools">> = {};
-    if (row.description !== t.description && !row.description.includes("Condition:")) patch.description = t.description;
+    if (row.description !== t.description && (
+      row.description === ORIGINAL_DESCRIPTIONS.get(t.key) ||
+      (!row.description.includes("Condition:") && !row.description.includes("Pickup:") && row.description.length < 120)
+    )) patch.description = t.description;
     const sameMedia = JSON.stringify(row.media ?? []) === JSON.stringify(t.media);
     if (!sameMedia && (row.media ?? []).every((m) => !m.storageId && !!m.url)) patch.media = t.media;
     if (Object.keys(patch).length) {
@@ -425,7 +429,33 @@ function shiftDays(base: string, days: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-async function runSeed(ctx: MutationCtx) {
+const PICKUP_NOTES: Record<Category, string> = {
+  "power tools": "Meet at the owner's garage during your chosen window.",
+  garden: "Collect from the side gate and clean off loose dirt afterward.",
+  kitchen: "Collect from the owner's kitchen; return everything clean.",
+  camping: "Confirm the pickup window and return all gear dry.",
+  ladders: "Bring a vehicle or arrange a handoff at the front entrance.",
+  cleaning: "Collect from the owner's courtyard.",
+  other: "Arrange the handoff using your chosen pickup window.",
+};
+
+const ORIGINAL_DESCRIPTIONS = new Map(TOOLS.map((t) => [t.key, t.description]));
+for (const tool of TOOLS) {
+  const note = " Pickup: " + PICKUP_NOTES[tool.category];
+  if (tool.description.length + note.length <= 500) {
+    tool.description += note;
+  } else {
+    const sentences = tool.description.match(/[^.!?]+[.!?]+/g) ?? [tool.description];
+    let kept = "";
+    for (const sentence of sentences) {
+      if ((kept + sentence).trim().length + note.length > 500) break;
+      kept += sentence;
+    }
+    tool.description = kept.trim() + note;
+  }
+}
+
+async function runCatalogSeed(ctx: MutationCtx) {
   const existingTools = await ctx.db.query("tools").collect();
   const demoNames = new Set(TOOLS.map((t) => t.name));
   const users = await ctx.db.query("users").collect();
@@ -619,6 +649,32 @@ async function runSeed(ctx: MutationCtx) {
     likes: likeCount,
     ...(await enrichDemo(ctx)),
   };
+}
+
+async function runSeed(ctx: MutationCtx) {
+  const result = await runCatalogSeed(ctx);
+  const categoriesAdded = await ensureCategoryCoverage(ctx);
+
+  // Add pickup notes to unchanged starter descriptions, preserving owners' edits.
+  const users = await ctx.db.query("users").collect();
+  const starterIds = new Set(users.filter(isStarterNeighbor).map((u) => u._id));
+  let notesAdded = 0;
+  for (const tool of await ctx.db.query("tools").collect()) {
+    if (!starterIds.has(tool.ownerId)) continue;
+    const source = TOOLS.find((t) => t.name === tool.name);
+    if (source && tool.description === ORIGINAL_DESCRIPTIONS.get(source.key) && tool.description !== source.description) {
+      await ctx.db.patch(tool._id, { description: source.description });
+      notesAdded++;
+    }
+  }
+
+  let starterAccounts = 0;
+  for (const user of users) {
+    if (!isStarterNeighbor(user) && !user.banned && user.starterActivitySeededAt === undefined) {
+      if (await seedStarterActivity(ctx, user._id)) starterAccounts++;
+    }
+  }
+  return { ...result, categoriesAdded, notesAdded, starterAccounts };
 }
 
 /** CLI entry point: npx convex run seed:seedDemoData */

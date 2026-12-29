@@ -1,3 +1,4 @@
+import { seedStarterActivity } from "./lib/starterActivity";
 import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -52,10 +53,11 @@ export const store = mutation({
       // Promote when listed in ADMIN_EMAILS. Never demote automatically.
       if (shouldBeAdmin && existing.role !== "admin") patch.role = "admin";
       if (Object.keys(patch).length) await ctx.db.patch(existing._id, patch);
+      await seedStarterActivity(ctx, existing._id, { onlyIfEmpty: true });
       return existing._id;
     }
 
-    return await ctx.db.insert("users", {
+    const newUserId = await ctx.db.insert("users", {
       clerkId: identity.subject,
       tokenIdentifier: identity.tokenIdentifier,
       name,
@@ -63,6 +65,8 @@ export const store = mutation({
       role: shouldBeAdmin ? "admin" : "user",
       trustedLender: false,
     });
+    await seedStarterActivity(ctx, newUserId, { onlyIfEmpty: true });
+    return newUserId;
   },
 });
 

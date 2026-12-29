@@ -85,6 +85,7 @@ export default defineSchema({
     kycVerificationUrl: v.optional(v.string()),
     kycUpdatedAt: v.optional(v.number()),
     kycDocumentType: v.optional(v.string()),
+    starterActivitySeededAt: v.optional(v.number()),
   })
     .index("by_clerk", ["clerkId"])
     .index("by_token", ["tokenIdentifier"]),
