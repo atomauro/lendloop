@@ -54,6 +54,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#f7f8fa",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 // Runs before first paint: restores the theme and hides the page behind the preloader curtain.
@@ -79,6 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers convexUrl={convexUrl} clerkEnabled={clerkConfigured}>
           <div className="ll-site flex min-h-screen flex-col">
             <SiteHeader
+              backendReady={backendConfigured}
               adminButton={backendConfigured ? <AdminHeaderButton /> : null}
               notifications={backendConfigured ? <NotificationBell /> : null}
               auth={<HeaderAuth enabled={clerkConfigured} />}

@@ -11,6 +11,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import { CATEGORIES } from "@/lib/constants";
 import { CategoryIcon } from "./CategoryIcon";
+import { ScrollStrip } from "./ScrollStrip";
 import { ToolCover } from "./ToolCover";
 import { ToolCardsSkeleton } from "./Skeletons";
 import { EmptyState } from "./EmptyState";
@@ -234,13 +235,13 @@ function LiveHome({ clerkEnabled }: { clerkEnabled: boolean }) {
               </button>
             )}
           </div>
-          <div className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap" role="group" aria-label="Filter by category">
+          <ScrollStrip active={category} className="flex max-w-full gap-2 px-1 pb-1 lg:flex-wrap" wrapperClassName="-mx-1" role="group" aria-label="Filter by category">
             {["", ...CATEGORIES].map((c) => {
               const active = category === c;
               const count = tools ? (c ? tools.filter((t) => t.category === c).length : tools.length) : undefined;
               return (
                 <button key={c || "all"} type="button" aria-pressed={active} onClick={() => changeCategory(c)}
-                  className={`relative inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
+                  className={`relative inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full md:min-h-9 border px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
                     active ? "border-acc text-acc-ink" : "border-rule bg-elev text-ink-2 hover:border-rule-hi hover:text-ink"
                   }`}>
                   {active && <motion.span layoutId="home-category" className="absolute -inset-px rounded-full bg-acc"
@@ -253,7 +254,7 @@ function LiveHome({ clerkEnabled }: { clerkEnabled: boolean }) {
                 </button>
               );
             })}
-          </div>
+          </ScrollStrip>
         </div>
 
         <p className="mono text-[0.68rem] text-ink-3" aria-live="polite">

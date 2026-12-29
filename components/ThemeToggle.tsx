@@ -4,7 +4,7 @@ import { sileo } from "sileo";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTheme } from "./ThemeProvider";
 
-export function ThemeToggle() {
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
   const reduce = useReducedMotion();
   const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
@@ -26,7 +26,7 @@ export function ThemeToggle() {
       }}
       aria-label={label}
       title={label}
-      className="theme-toggle inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-rule bg-elev text-ink-2 transition-colors hover:border-rule-hi hover:text-ink active:translate-y-px"
+      className={"theme-toggle inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-rule bg-elev text-ink-2 transition-colors hover:border-rule-hi hover:text-ink active:translate-y-px " + className}
     >
       <svg className="theme-icon-sun h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4" />

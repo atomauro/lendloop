@@ -48,9 +48,9 @@ export function MyListings() {
 
   return (
     <section className="space-y-5">
-      <SectionTitle meta={listings ? `${listings.length} of yours` : undefined}>My listings</SectionTitle>
+      <SectionTitle className="hidden md:!flex" meta={listings ? `${listings.length} of yours` : undefined}>My listings</SectionTitle>
       <KycCard />
-      <div className="flex items-center justify-end">
+      <div className="hidden items-center justify-end md:flex">
         <Button onClick={() => openForm("new")}>+ List a tool</Button>
       </div>
       {editing !== null && (
@@ -176,7 +176,7 @@ export function MyRequests() {
 
   return (
     <section className="space-y-5">
-      <SectionTitle meta={requests ? `${requests.length} sent` : undefined}>My requests</SectionTitle>
+      <SectionTitle className="hidden md:!flex" meta={requests ? `${requests.length} sent` : undefined}>My requests</SectionTitle>
       <ActionError error={error} />
       {requests === undefined ? (
         <LedgerSkeleton label="Loading your requests…" />
@@ -277,6 +277,7 @@ export function IncomingRequests() {
   return (
     <section className="space-y-5">
       <SectionTitle
+        className="hidden md:!flex"
         meta={requests ? `${requests.filter((r) => r.status === "pending").length} waiting on you` : undefined}
       >
         Incoming requests
@@ -419,7 +420,7 @@ export function MyLoans() {
 
   return (
     <section className="space-y-5">
-      <SectionTitle meta={loans ? `${loans.filter((l) => l.status === "active").length} out now` : undefined}>
+      <SectionTitle className="hidden md:!flex" meta={loans ? `${loans.filter((l) => l.status === "active").length} out now` : undefined}>
         Loans
       </SectionTitle>
       <ActionError error={error} />

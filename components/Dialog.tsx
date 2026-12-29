@@ -29,9 +29,11 @@ type DialogProps = {
   children?: ReactNode;
   busy?: boolean;
   size?: "sm" | "md" | "lg";
+  variant?: "default" | "drawer";
+  id?: string;
 };
 
-export function Dialog({ open, onClose, title, description, children, busy = false, size = "md" }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, busy = false, size = "md", variant = "default", id }: DialogProps) {
   const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, serverSnapshot);
   const reduce = useReducedMotion();
@@ -163,6 +165,7 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
               const target = event.target;
               if (!(target instanceof Element) || !panelRef.current?.contains(target)) return;
               if (target.closest("[data-media-gesture], [data-media-lightbox], [data-user-preview], input, textarea, select")) return;
+              if (variant === "drawer" && (!target.closest("[data-drawer-drag]") || target.closest("button"))) return;
               sheetDrag.start(event);
             }}
             dragConstraints={{ top: 0, bottom: 0 }}
@@ -170,24 +173,26 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
             onDragEnd={(_, info) => {
               if (mobile && !busy && (info.offset.y > 110 || info.velocity.y > 600)) onClose();
             }}
+            id={id}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={content.description ? descriptionId : undefined}
             aria-busy={busy || undefined}
+            data-notifications={title === "Notifications" ? "true" : undefined}
             tabIndex={-1}
-            className={`ll-dialog ${mobile ? "ll-dialog-sheet" : ""} ${size === "sm" ? "max-w-md" : size === "lg" ? "max-w-4xl" : "max-w-lg"}`}
+            className={`ll-dialog ${variant === "drawer" ? "ll-nav-drawer rounded-t-2xl" : ""} ${mobile ? "ll-dialog-sheet" : ""} ${size === "sm" ? "max-w-md" : size === "lg" ? "max-w-4xl" : "max-w-lg"}`}
             initial={reduce ? false : mobile ? { y: "100%" } : { opacity: 0, y: 14, scale: 0.97 }}
             animate={mobile ? { y: 0, opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : mobile ? { y: "100%" } : { opacity: 0, y: 8, scale: 0.98 }}
             transition={reduce ? { duration: 0 } : { type: "spring", stiffness: mobile ? 380 : 420, damping: mobile ? 38 : 34 }}
           >
             {mobile && (
-              <div className="ll-sheet-handle" aria-hidden="true">
+              <div className="ll-sheet-handle" data-drawer-drag aria-hidden="true">
                 <span />
               </div>
             )}
-            <div className="flex items-start justify-between gap-4 border-b border-rule px-5 py-4 sm:px-6">
+            <div className="ll-dialog-heading flex items-start justify-between gap-4 border-b border-rule px-5 py-4 sm:px-6" data-drawer-drag>
               <div className="min-w-0">
                 <h2 id={titleId} className="font-display break-words text-2xl leading-[1.2] text-ink">
                   {content.title}

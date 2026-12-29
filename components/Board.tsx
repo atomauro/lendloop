@@ -23,6 +23,8 @@ import { BoardSkeleton } from "./Skeletons";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { sileo } from "sileo";
 import { LinkedTool } from "./LinkedTool";
+import { ListingForm } from "./ListingForm";
+import { Plus } from "lucide-react";
 
 type Tab = "tools" | "listings" | "requests" | "incoming" | "loans";
 const TABS: Tab[] = ["tools", "listings", "requests", "incoming", "loans"];
@@ -56,6 +58,8 @@ function BoardInner() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [listingOpen, setListingOpen] = useState(false);
+  const [listingSession, setListingSession] = useState(0);
   const reduce = useReducedMotion();
 
   const tools = useQuery(api.tools.listAll, isAuthenticated ? {} : "skip");
@@ -137,16 +141,24 @@ function BoardInner() {
     { id: "loans", label: "Loans", icon: ArrowLeftRight, count: loans?.filter((l) => l.status === "active").length ?? 0 },
   ];
 
+  const mobileCount = {
+    tools: tools?.length,
+    listings: listings?.length,
+    requests: requests?.length,
+    incoming: incoming?.filter((r) => r.status === "pending").length,
+    loans: loans?.filter((l) => l.status === "active").length,
+  }[tab];
+
   return (
-    <div className="space-y-8">
-      <div data-reveal className="ll-hero grid gap-4 border-b border-rule pb-6 md:grid-cols-[1fr_auto] md:items-end">
+    <div className="board-page space-y-4 md:space-y-8">
+      <div data-reveal className="ll-hero flex items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto] md:items-end md:gap-4 md:border-b md:border-rule md:pb-6">
         <div>
-          <p className="label text-acc">The board</p>
-          <h1 className="font-display mt-2 text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95]">
+          <p className="label hidden text-acc md:block">The board</p>
+          <h1 className="font-display text-base leading-tight md:mt-2 md:text-[clamp(2.6rem,6vw,4.5rem)] md:leading-[0.95]">
             Hi <span className="hero-accent">{me.name}</span>
           </h1>
         </div>
-        <p className="label flex flex-wrap items-center gap-2 text-ink-3">
+        <p className="label flex shrink-0 flex-wrap items-center justify-end gap-1.5 text-ink-3 md:gap-2">
           {me.role === "admin" ? "Admin" : "Neighbor"}
           {me.trustedLender ? " · Trusted lender" : ""}
           <VerifiedBadge trusted={me.trustedLender} kycStatus={me.kycStatus} size={16} />
@@ -163,7 +175,28 @@ function BoardInner() {
         </div>
       )}
 
-      <div data-reveal role="tablist" aria-label="Board sections" className="board-tabs flex gap-1 overflow-x-auto border-b border-rule">
+      <div data-board-section className="flex min-h-12 items-center justify-between gap-3 border-y border-rule py-3 md:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="font-display truncate text-xl leading-tight text-ink">{tabs.find((t) => t.id === tab)?.label}</h2>
+          <span className="shrink-0 rounded-full border border-rule bg-panel px-2 py-0.5 font-mono text-xs font-medium text-ink-2">
+            {mobileCount === undefined ? "…" : mobileCount}
+            {tab === "incoming" || tab === "loans"
+              ? <span className="ml-1">{tab === "incoming" ? "pending" : "active"}</span>
+              : <span className="sr-only"> items</span>}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={!!me.banned}
+          onClick={() => { setListingSession((n) => n + 1); setListingOpen(true); }}
+          aria-label="List a tool"
+          className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-acc bg-acc px-3 text-sm font-semibold text-acc-ink transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" /> List a tool
+        </button>
+      </div>
+
+      <div data-reveal role="tablist" aria-label="Board sections" className="board-tabs hidden gap-1 overflow-x-auto border-b border-rule md:flex">
         {tabs.map((t) => {
           const active = tab === t.id;
           const Icon = t.icon;
@@ -208,6 +241,9 @@ function BoardInner() {
           {tab === "loans" && <MyLoans />}
         </motion.div>
       </AnimatePresence>
+      {listingSession > 0 && (
+        <ListingForm key={"mobile-listing-" + listingSession} open={listingOpen} onDone={() => setListingOpen(false)} />
+      )}
       {toolParam && <LinkedTool key={toolParam} toolParam={toolParam} onClose={closeLinkedTool} />}
     </div>
   );

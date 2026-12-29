@@ -17,11 +17,11 @@ export function HeaderAuth({ enabled }: { enabled: boolean }) {
       <Show when="signed-out">
         <Link
           href="/sign-in"
-          className="whitespace-nowrap rounded-lg border border-acc bg-acc px-2.5 py-2 text-sm font-bold sm:px-3.5 text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
+          className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg border border-acc bg-acc px-3 py-2 md:min-h-0 md:px-2.5 text-sm font-bold sm:px-3.5 text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
         >
           Sign in
         </Link>
-        <Link href="/sign-up" className="label hidden text-ink-2 transition-colors hover:text-acc sm:inline">
+        <Link href="/sign-up" className="label hidden text-ink-2 transition-colors hover:text-acc md:inline">
           Sign up
         </Link>
       </Show>

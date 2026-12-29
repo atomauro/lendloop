@@ -84,9 +84,9 @@ export function Loading({ children }: { children?: ReactNode }) {
   return <LoopLoader label={children} size="sm" horizontal />;
 }
 
-export function SectionTitle({ children, meta }: { children: ReactNode; meta?: ReactNode }) {
+export function SectionTitle({ children, meta, className = "" }: { children: ReactNode; meta?: ReactNode; className?: string }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule pb-2">
+    <div className={"flex flex-wrap items-baseline justify-between gap-2 border-b border-rule pb-2 " + className}>
       <h2 className="font-display text-3xl leading-[1.15]">{children}</h2>
       {meta && <p className="label text-ink-3">{meta}</p>}
     </div>

@@ -94,8 +94,8 @@ function AdminConsoleInner() {
   const setTab = (t: AdminTab) => router.replace(t === "overview" ? "/admin" : "/admin?tab=" + t, { scroll: false });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4 md:space-y-6">
+      <div className="hidden flex-wrap items-end justify-between gap-3 md:flex">
         <div>
           <p className="label text-acc">Moderation · Insights · Trust</p>
           <h1 className="font-display mt-1.5 text-[clamp(2rem,4.5vw,3.2rem)] leading-[1]">Admin console</h1>
@@ -175,7 +175,7 @@ function Overview() {
 
   return (
     <div className="space-y-5">
-      <div className="surface flex flex-wrap items-center gap-3 p-3">
+      <div className="surface admin-filters admin-overview-filters flex flex-wrap items-center gap-3 p-3">
         <div className="flex items-center gap-1 rounded-lg border border-rule bg-panel p-1" role="group" aria-label="Date range">
           {RANGES.map((r) => {
             const active = range === r.value;
@@ -200,14 +200,14 @@ function Overview() {
           })}
         </div>
         <label className="sr-only" htmlFor="admin-category">Category</label>
-        <Select id="admin-category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
+        <Select id="admin-category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer !py-1.5 text-sm">
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </Select>
         <label className="sr-only" htmlFor="admin-status">Status</label>
-        <Select id="admin-status" value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUSES)[number])} className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-sm">
+        <Select id="admin-status" value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUSES)[number])} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer !py-1.5 text-sm">
           {STATUSES.map((s) => (
             <option key={s} value={s}>{s === "all" ? "All statuses" : s}</option>
           ))}
@@ -429,23 +429,23 @@ function UsersTable() {
 
   return (
     <div className="space-y-4">
-      <div className="surface flex flex-wrap items-center gap-2 p-3">
+      <div className="surface admin-filters flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search neighbors by name or email" aria-label="Search users" className="field !mt-0 pl-9" />
         </div>
-        <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
           <option value="all">All roles</option>
           <option value="admin">Admins</option>
           <option value="user">Neighbors</option>
         </Select>
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="trusted">Trusted lenders</option>
           <option value="banned">Suspended</option>
         </Select>
-        <Select aria-label="KYC status" value={kyc} onChange={(e) => setKyc(e.target.value as typeof kyc)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+        <Select aria-label="KYC status" value={kyc} onChange={(e) => setKyc(e.target.value as typeof kyc)} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
           <option value="all">Any KYC</option>
           <option value="approved">KYC approved</option>
           <option value="pending">KYC pending</option>
@@ -609,16 +609,16 @@ function ToolsAndLoans() {
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <div className="surface flex flex-wrap items-center gap-2 p-3">
+        <div className="surface admin-filters flex flex-wrap items-center gap-2 p-3">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tools or owners" aria-label="Search tools" className="field !mt-0 pl-9" />
           </div>
-          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 !w-auto cursor-pointer text-sm">
+          <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
             <option value="">All categories</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2 max-md:min-h-10">
             <input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Include removed
           </label>
         </div>
@@ -713,7 +713,7 @@ function ToolsAndLoans() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl">Loans</h2>
-          <Select aria-label="Loan status" value={loanStatus} onChange={(e) => setLoanStatus(e.target.value as typeof loanStatus)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+          <Select aria-label="Loan status" value={loanStatus} onChange={(e) => setLoanStatus(e.target.value as typeof loanStatus)} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
             <option value="all">All loans</option>
             <option value="active">Active</option>
             <option value="overdue">Overdue</option>
@@ -729,7 +729,7 @@ function ToolsAndLoans() {
             {loans.map((l) => (
               <li key={l._id} className="surface flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
-                  <Link href={"/admin/tools/" + l.toolId} className="font-display text-xl leading-tight hover:text-acc">{l.toolName}</Link>
+                  <Link href={"/admin/tools/" + l.toolId} className="font-display text-xl leading-tight hover:text-acc max-md:flex max-md:items-center">{l.toolName}</Link>
                   <p className="mono mt-1 flex flex-wrap items-center gap-1 text-[0.68rem] text-ink-3">
                     <Link href={"/admin/users/" + l.lenderId} className="hover:text-acc">{l.lenderName}</Link>
                     <VerifiedBadge trusted={l.lenderTrusted} kycStatus={l.lenderKycStatus} size={13} compactKyc />
@@ -777,7 +777,7 @@ export function KycReviewSelect({ userId, current }: { userId: Id<"users">; curr
           setBusy(false);
         }
       }}
-      className="field !mt-0 !w-auto cursor-pointer !py-1.5 text-xs"
+      className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer !py-1.5 text-xs"
     >
       <option value="unverified">Unverified</option>
       <option value="pending">Pending</option>
@@ -813,12 +813,12 @@ function KycTab() {
               </li>
             ))}
           </ul>
-          <div className="surface flex flex-wrap items-center gap-2 p-3">
+          <div className="surface admin-filters flex flex-wrap items-center gap-2 p-3">
             <div className="relative min-w-[200px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by neighbor or session" aria-label="Search KYC" className="field !mt-0 pl-9" />
             </div>
-            <Select aria-label="KYC status" value={status} onChange={(e) => setStatus(e.target.value)} className="field !mt-0 !w-auto cursor-pointer text-sm">
+            <Select aria-label="KYC status" value={status} onChange={(e) => setStatus(e.target.value)} className="field !mt-0 max-md:!w-full md:!w-auto cursor-pointer text-sm">
               <option value="all">Any KYC</option>
               <option value="approved">Approved</option>
               <option value="pending">Pending</option>
@@ -854,7 +854,7 @@ function KycTab() {
             {data.sessions.length === 0 ? (
               <EmptyState compact icon={ScanFace} title="No Didit sessions yet" description="Sessions appear when neighbors start identity verification." />
             ) : (
-              <div className="surface overflow-x-auto">
+              <div className="surface admin-kyc-sessions overflow-x-auto">
                 <table className="admin-table w-full text-sm">
                   <thead><tr><th>Neighbor</th><th>Session</th><th>Didit status</th><th>Updated</th></tr></thead>
                   <tbody>
@@ -866,9 +866,9 @@ function KycTab() {
                             <VerifiedBadge trusted={s.userTrusted} kycStatus={s.userKycStatus} size={14} compactKyc />
                           </Link>
                         </td>
-                        <td className="mono text-xs text-ink-3">{s.sessionId}</td>
-                        <td><span className="mono text-xs">{s.status}</span></td>
-                        <td className="mono text-xs text-ink-3">{fmtTime(s.updatedAt)}</td>
+                        <td data-label="Session" className="mono text-xs text-ink-3">{s.sessionId}</td>
+                        <td data-label="Didit status"><span className="mono text-xs">{s.status}</span></td>
+                        <td data-label="Updated" className="mono text-xs text-ink-3">{fmtTime(s.updatedAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -920,7 +920,7 @@ function AuditTab() {
   const logs = useQuery(api.admin.listAuditLogs, { targetType, search });
   return (
     <div className="space-y-4">
-      <div className="surface flex flex-wrap items-center gap-2 p-3">
+      <div className="surface admin-filters flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search actions, neighbors, details" aria-label="Search audit log" className="field !mt-0 pl-9" />

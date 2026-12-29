@@ -1,5 +1,6 @@
 "use client";
 import { MediaContent } from "@/components/MediaContent";
+import { ScrollStrip } from "@/components/ScrollStrip";
 
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
@@ -52,7 +53,7 @@ export default function AdminUserDetail({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-6">
-      <Link href="/admin?tab=users" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-acc">
+      <Link href="/admin?tab=users" className="hidden items-center gap-1.5 md:inline-flex text-sm font-semibold text-ink-2 hover:text-acc">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Users
       </Link>
 
@@ -129,7 +130,7 @@ export default function AdminUserDetail({ params }: { params: Promise<{ id: stri
         )}
       </section>
 
-      <div role="tablist" aria-label="Neighbor dossier" className="flex gap-1 overflow-x-auto border-b border-rule">
+      <ScrollStrip active={tab} role="tablist" aria-label="Neighbor dossier" className="flex gap-1 overflow-x-auto border-b border-rule">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -141,7 +142,7 @@ export default function AdminUserDetail({ params }: { params: Promise<{ id: stri
             </button>
           );
         })}
-      </div>
+      </ScrollStrip>
 
       {tab === "tools" && (
         data.listedTools.length === 0 ? (

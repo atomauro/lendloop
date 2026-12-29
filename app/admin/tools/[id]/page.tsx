@@ -43,7 +43,7 @@ export default function AdminToolDetail({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-6">
-      <Link href="/admin?tab=tools" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-acc">
+      <Link href="/admin?tab=tools" className="hidden items-center gap-1.5 md:inline-flex text-sm font-semibold text-ink-2 hover:text-acc">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Tools & Loans
       </Link>
 

@@ -281,7 +281,7 @@ function BellMenu() {
         onFocus={() => setBellHovered(true)}
         onBlur={() => setBellHovered(false)}
         whileTap={reduce ? undefined : { scale: 0.93 }}
-        className={"relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors " +
+        className={"ll-notification-trigger relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors " +
           (open ? "border-acc bg-panel text-acc" : "border-rule bg-elev text-ink-2 hover:border-rule-hi hover:text-ink")}
       >
         <motion.span

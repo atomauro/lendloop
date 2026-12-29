@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/convex/_generated/api";
 import { HeaderAuth } from "../HeaderAuth";
 import { LoopEmblem } from "../LoopEmblem";
@@ -12,11 +14,58 @@ import { LoopLoader } from "../LoopLoader";
 import { ThemeToggle } from "../ThemeToggle";
 import { EmptyState } from "../EmptyState";
 import { NotificationBell } from "../NotificationBell";
+import { MobileMenu } from "../MobileMenu";
+import { ScrollStrip } from "../ScrollStrip";
 
-export function AdminShell({ children, clerkEnabled }: { children: ReactNode; clerkEnabled: boolean }) {
+const AdminTabsSlot = createContext<HTMLDivElement | null>(null);
+
+function subscribeMobile(cb: () => void) {
+  const mq = window.matchMedia("(max-width: 767px)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const mobileSnapshot = () => window.matchMedia("(max-width: 767px)").matches;
+const serverSnapshot = () => false;
+
+type AdminShellProps = {
+  children: ReactNode;
+  clerkEnabled: boolean;
+  backHref?: string;
+  backLabel?: string;
+  title?: string;
+};
+
+export function AdminShell({ children, clerkEnabled, backHref, backLabel, title }: AdminShellProps) {
+  const pathname = usePathname();
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const detail = pathname.startsWith("/admin/users/") ? "user" : pathname.startsWith("/admin/tools/") ? "tool" : null;
+  const resolvedBack = backHref ?? (detail ? "/admin?tab=" + (detail === "user" ? "users" : "tools") : "/board");
+  const resolvedLabel = backLabel ?? "Back";
+  const resolvedTitle = title ?? (detail === "user" ? "User detail" : detail === "tool" ? "Tool detail" : "Admin");
+
   return (
+    <AdminTabsSlot.Provider value={slot}>
     <div className="admin-console -mx-5 -mt-10 md:-mt-14">
       <header className="admin-header">
+        <div className="admin-mobile-header mx-auto flex h-14 w-full max-w-7xl flex-nowrap items-center justify-between gap-2 px-4 md:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Link
+              href={resolvedBack}
+              aria-label={resolvedLabel + (detail ? " to admin" : " to board")}
+              className="admin-back inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-rule bg-elev pl-2.5 pr-3 text-sm font-semibold text-ink transition-colors hover:bg-panel active:scale-[0.97]"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{resolvedLabel}</span>
+            </Link>
+            <span className="min-w-0 truncate text-sm font-semibold text-ink">{resolvedTitle}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="ll-header-auth flex items-center justify-center"><HeaderAuth enabled={clerkEnabled} /></div>
+            <MobileMenu admin />
+          </div>
+        </div>
+        <div ref={setSlot} className="md:hidden" />
+        <div className="hidden md:block">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link href="/admin" className="flex items-center gap-2.5" aria-label="LendLoop admin console">
@@ -40,11 +89,13 @@ export function AdminShell({ children, clerkEnabled }: { children: ReactNode; cl
             <HeaderAuth enabled={clerkEnabled} />
           </div>
         </div>
+        </div>
       </header>
-      <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:pb-12">
+      <div className="admin-content mx-auto max-w-7xl px-4 pb-12 pt-4 sm:px-6 md:pt-6">
         <AdminGate>{children}</AdminGate>
       </div>
     </div>
+    </AdminTabsSlot.Provider>
   );
 }
 
@@ -104,37 +155,58 @@ export function AdminTabs({
   tabs: { id: AdminTab; label: string; icon: ReactNode; count?: number }[];
 }) {
   const reduce = useReducedMotion();
+  const slot = useContext(AdminTabsSlot);
+  const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, serverSnapshot);
+
+  const renderTabs = (compact: boolean) => tabs.map((t) => {
+    const active = t.id === tab;
+    return (
+      <button
+        key={t.id}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={() => onChange(t.id)}
+        className={"relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors " +
+          (compact ? "min-h-11 touch-manipulation " : "") +
+          (active ? "text-acc-ink" : "text-ink-2 hover:text-ink")}
+      >
+        {active && (
+          <motion.span
+            layoutId={compact ? "admin-tab-mobile-pill" : "admin-tab-pill"}
+            className="absolute inset-0 rounded-lg bg-acc"
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 36 }}
+          />
+        )}
+        <span className="relative z-10 inline-flex items-center gap-2">
+          {t.icon}
+          {compact && t.id === "kyc" ? "KYC" : t.label}
+          {t.count !== undefined && t.count > 0 && (
+            <span className={"tab-count " + (active ? "!bg-white/25 !text-acc-ink" : "")}>{t.count}</span>
+          )}
+        </span>
+      </button>
+    );
+  });
+
+  if (mobile) {
+    const bar = (
+      <ScrollStrip
+        active={tab}
+        role="tablist"
+        aria-label="Admin sections"
+        wrapperClassName="admin-mobile-tabs"
+        className="flex gap-1 px-4 py-2"
+      >
+        {renderTabs(true)}
+      </ScrollStrip>
+    );
+    return slot ? createPortal(bar, slot) : bar;
+  }
+
   return (
-    <div role="tablist" aria-label="Admin sections" className="admin-tabs flex gap-1 overflow-x-auto">
-      {tabs.map((t) => {
-        const active = t.id === tab;
-        return (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.id)}
-            className={"relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors " + (
-              active ? "text-acc-ink" : "text-ink-2 hover:text-ink"
-            )}
-          >
-            {active && (
-              <motion.span
-                layoutId="admin-tab-pill"
-                className="absolute inset-0 rounded-lg bg-acc"
-                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 36 }}
-              />
-            )}
-            <span className="relative z-10 inline-flex items-center gap-2">
-              {t.icon}
-              {t.label}
-              {t.count !== undefined && t.count > 0 && (
-                <span className={"tab-count " + (active ? "!bg-white/25 !text-acc-ink" : "")}>{t.count}</span>
-              )}
-            </span>
-          </button>
-        );
-      })}
+    <div role="tablist" aria-label="Admin sections" className="admin-tabs flex gap-1 overflow-x-auto max-md:hidden">
+      {renderTabs(false)}
     </div>
   );
 }

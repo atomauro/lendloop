@@ -25,6 +25,7 @@ import { AvailabilityCalendar, type DateSelection } from "./AvailabilityCalendar
 import { PickupWindowPicker } from "./LoanTimeline";
 import type { PickupWindow } from "@/lib/loanTiming";
 import { CategoryIcon } from "./CategoryIcon";
+import { ScrollStrip } from "./ScrollStrip";
 import { Dialog } from "./Dialog";
 import { isOverlap, notifyPromise, notifyWarning } from "./feedback";
 import { ToolCardsSkeleton } from "./Skeletons";
@@ -110,6 +111,7 @@ export function AllTools() {
   return (
     <section className="space-y-6">
       <SectionTitle
+        className="hidden md:!flex"
         meta={
           tools
             ? `${filtered.length} of ${tools.length} listing${tools.length === 1 ? "" : "s"}`
@@ -120,7 +122,7 @@ export function AllTools() {
       </SectionTitle>
 
       <div className="surface space-y-3 p-3 sm:p-4">
-        <div className="flex gap-2 sm:flex-row">
+        <div className="board-filter-row flex gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
             <label htmlFor="tool-search" className="sr-only">
@@ -169,6 +171,31 @@ export function AllTools() {
             {drawerFilterCount > 0 && <span className="tab-count is-active">{drawerFilterCount}</span>}
           </button>
         </div>
+
+        <ScrollStrip
+          active={category}
+          role="group"
+          aria-label="Filter by category"
+          wrapperClassName="md:hidden ll-strip-surface"
+          className="flex gap-2 py-0.5"
+        >
+          {filters.map((c) => {
+            const active = category === c;
+            return (
+              <button
+                key={c || "all"}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCategory(c)}
+                className={"inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium capitalize transition-colors " +
+                  (active ? "border-acc bg-acc text-acc-ink" : "border-rule bg-elev text-ink-2 hover:border-rule-hi hover:text-ink")}
+              >
+                {c && <CategoryIcon category={c} className="h-3.5 w-3.5" />}
+                {c || "All tools"}
+              </button>
+            );
+          })}
+        </ScrollStrip>
 
         <div className="hidden space-y-3 md:block">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">

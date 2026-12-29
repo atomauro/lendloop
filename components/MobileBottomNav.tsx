@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useConvexAuth, useQuery } from "convex/react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeftRight, Hand, LayoutGrid, Library, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Hand, Inbox, LayoutGrid, Library, type LucideIcon } from "lucide-react";
 import { Suspense } from "react";
 import { api } from "@/convex/_generated/api";
 
-type Item = { id: string; label: string; icon: LucideIcon; href: string; count?: number };
+type Item = { id: string; label: string; icon: LucideIcon; href: string; count?: number; countLabel?: string };
+const TABS = ["tools", "listings", "requests", "incoming", "loans"];
 
-/** Fixed thumb navigation for phones and small tablets. */
+/** Fixed thumb navigation for the lending board on phones and small tablets. */
 export function MobileBottomNav() {
   return (
     <Suspense fallback={null}>
@@ -24,67 +25,77 @@ function MobileBottomNavInner() {
   const pathname = usePathname();
   const params = useSearchParams();
   const reduce = useReducedMotion();
-  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
-  const listings = useQuery(api.tools.myListings, isAuthenticated ? {} : "skip");
-  const incoming = useQuery(api.requests.incomingRequests, isAuthenticated ? {} : "skip");
-  const requests = useQuery(api.requests.myRequests, isAuthenticated ? {} : "skip");
-  const loans = useQuery(api.loans.myLoans, isAuthenticated ? {} : "skip");
-
   const onBoard = pathname === "/board";
-  const onAdmin = pathname.startsWith("/admin");
-  if (!onBoard && !onAdmin) return null;
-  if (!isAuthenticated || !me) return null;
+  const enabled = isAuthenticated && onBoard;
+  const me = useQuery(api.users.me, enabled ? {} : "skip");
+  const incoming = useQuery(api.requests.incomingRequests, enabled ? {} : "skip");
+  const loans = useQuery(api.loans.myLoans, enabled ? {} : "skip");
 
-  const tab = params.get("tab") ?? "tools";
-  const pendingIncoming = incoming?.filter((r) => r.status === "pending").length ?? 0;
+  if (!onBoard || !isAuthenticated || !me) return null;
+
+  const requested = params.get("tab") ?? "tools";
+  const tab = TABS.includes(requested) ? requested : "tools";
   const items: Item[] = [
-    { id: "tools", label: "Catalog", icon: LayoutGrid, href: "/board?tab=tools" },
-    { id: "listings", label: "Listings", icon: Library, href: "/board?tab=listings", count: listings?.length },
-    {
-      id: "requests",
-      label: "Requests",
-      icon: Hand,
-      href: "/board?tab=requests",
-      count: pendingIncoming || requests?.filter((r) => r.status === "pending").length,
-    },
-    { id: "loans", label: "Loans", icon: ArrowLeftRight, href: "/board?tab=loans", count: loans?.filter((l) => l.status === "active").length },
+    { id: "tools", label: "Browse", icon: LayoutGrid, href: "/board" },
+    { id: "listings", label: "Listings", icon: Library, href: "/board?tab=listings" },
+    { id: "requests", label: "Requests", icon: Hand, href: "/board?tab=requests" },
+    { id: "incoming", label: "Incoming", icon: Inbox, href: "/board?tab=incoming",
+      count: incoming?.filter((r) => r.status === "pending").length, countLabel: "pending" },
+    { id: "loans", label: "Loans", icon: ArrowLeftRight, href: "/board?tab=loans",
+      count: loans?.filter((l) => l.status === "active").length, countLabel: "active" },
   ];
-  if (me.role === "admin") items.push({ id: "admin", label: "Admin", icon: ShieldCheck, href: "/admin" });
 
   return (
-    <nav className="mobile-bottom-nav md:hidden" aria-label="Quick navigation">
-      <ul className="mx-auto flex max-w-lg items-stretch justify-around px-2 pt-1.5">
+    <nav className="mobile-bottom-nav z-40 md:hidden" aria-label="Board navigation">
+      <ul className="mx-auto grid max-w-lg grid-cols-5 px-1.5">
         {items.map((item) => {
-          const active = item.id === "admin" ? onAdmin : onBoard && tab === item.id;
+          const active = tab === item.id;
           const Icon = item.icon;
+          const count = item.count ?? 0;
           return (
-            <li key={item.id} className="flex-1">
+            <li key={item.id} className="min-w-0">
               <Link
                 href={item.href}
+                replace
                 scroll={false}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[0.62rem] font-semibold transition-colors ${
-                  active ? "text-acc" : "text-ink-3"
-                }`}
+                aria-label={count > 0 ? item.label + ", " + count + " " + item.countLabel : item.label}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  const header = document.querySelector(".ll-header");
+                  const section = document.querySelector<HTMLElement>("[data-board-section]");
+                  if (!section) return;
+                  const top = header?.getBoundingClientRect().height ?? 56;
+                  if (section.getBoundingClientRect().top < top) {
+                    window.scrollTo({
+                      top: window.scrollY + section.getBoundingClientRect().top - top - 8,
+                      behavior: reduce ? "auto" : "smooth",
+                    });
+                  }
+                }}
+                className={"relative flex min-h-[60px] w-full touch-manipulation select-none flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] leading-none transition-colors max-[359px]:text-[10px] " +
+                  (active ? "font-bold text-acc" : "font-medium text-ink-3 active:text-ink")}
               >
-                {active && (
-                  <motion.span
-                    layoutId="mobile-nav-pill"
-                    className="absolute inset-x-2 inset-y-0.5 rounded-xl bg-acc/10"
-                    transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 36 }}
-                  />
-                )}
                 <motion.span
-                  className="relative"
-                  animate={reduce ? undefined : { y: active ? -1 : 0, scale: active ? 1.08 : 1 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                  className="relative inline-flex h-7 w-12 items-center justify-center"
+                  whileTap={reduce ? undefined : { scale: 0.9 }}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                  {!!item.count && item.count > 0 && (
-                    <span className="mobile-nav-badge">{item.count > 99 ? "99+" : item.count}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-nav-pill"
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-acc/10"
+                      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 36 }}
+                    />
                   )}
+                  <span className="relative inline-flex">
+                    <Icon className="h-5 w-5" strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
+                    {count > 0 && (
+                      <span className="mobile-nav-badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>
+                    )}
+                  </span>
                 </motion.span>
-                <span className="relative">{item.label}</span>
+                <span className="relative max-w-full truncate">{item.label}</span>
               </Link>
             </li>
           );
