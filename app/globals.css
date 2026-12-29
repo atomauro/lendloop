@@ -1340,3 +1340,33 @@ html, body { overflow-x: clip; }
   .home-trust-item:nth-child(n+2) { border-top: 0; border-left: 1px solid var(--rule); }
   .home-stat { border-bottom: 0; }
 }
+
+/* Availability calendar status tooltip */
+.cal-tooltip {
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--rule-hi, var(--rule));
+  border-radius: 0.7rem;
+  background: var(--bg-elev);
+  color: var(--ink);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.cal-tooltip-status {
+  color: var(--acc);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.cal-tooltip-status.is-unavailable { color: var(--ink-2); }
+.availability-calendar button.cal-day:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+  z-index: 3;
+}
+
