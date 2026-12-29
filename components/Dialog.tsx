@@ -110,7 +110,7 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
       if (!current || !(event.target instanceof Node)) return;
       if (current.contains(event.target)) return;
       // Allow users to reach toast notifications while a dialog is open.
-      if (event.target instanceof Element && event.target.closest("[data-sileo-viewport], [data-media-lightbox]")) return;
+      if (event.target instanceof Element && event.target.closest("[data-sileo-viewport], [data-media-lightbox], [data-user-preview]")) return;
       (focusables()[0] ?? current).focus({ preventScroll: true });
     }
 

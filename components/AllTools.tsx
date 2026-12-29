@@ -31,6 +31,7 @@ import { ToolCover } from "./ToolCover";
 import { ToolDetailModal } from "./ToolDetailModal";
 import { EmptyState } from "./EmptyState";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { UserAvatar, UserPreviewCard } from "./UserPreviewCard";
 import { Badge, Button, SectionTitle, inputClass, statusTone } from "./ui";
 
 type Sort = "newest" | "liked" | "rated";
@@ -436,10 +437,13 @@ export function AllTools() {
                   <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-ink-2">{tool.description}</p>
                   <p className="mono mt-3 border-t border-rule pt-2.5 text-[0.7rem] text-ink-2">
                     <span className="uppercase tracking-[0.12em] text-ink-3">Owner </span>
-                    <span className="inline-flex flex-wrap items-center gap-1.5 align-middle">
-                      {tool.isMine ? "you" : tool.ownerName}
-                      <VerifiedBadge trusted={tool.ownerTrusted} kycStatus={tool.ownerKycStatus} size={15} compactKyc />
-                    </span>
+                    <UserPreviewCard source={{ kind: "tool", id: tool._id }} name={tool.ownerName} className="!gap-1.5">
+                      <UserAvatar name={tool.ownerName} className="h-5 w-5 text-[0.55rem]" />
+                      <span className="inline-flex flex-wrap items-center gap-1.5 align-middle">
+                        {tool.isMine ? "you" : tool.ownerName}
+                        <VerifiedBadge trusted={tool.ownerTrusted} kycStatus={tool.ownerKycStatus} size={15} compactKyc />
+                      </span>
+                    </UserPreviewCard>
                   </p>
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
                     <Button

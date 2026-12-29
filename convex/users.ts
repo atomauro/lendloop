@@ -1,5 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { resolveMedia } from "./lib/media";
 import { currentUser, requireAdmin, requireUser } from "./lib/auth";
 import { notifyUser } from "./notifications";
 
@@ -136,5 +138,97 @@ export const requireSignedIn = query({
   handler: async (ctx) => {
     const user = await requireUser(ctx);
     return user._id;
+  },
+});
+
+
+/** Read-only profile preview tied to a listing, comment, review, or the viewer's own transaction. */
+export const getPublicProfileSummary = query({
+  args: {
+    source: v.union(
+      v.object({ kind: v.literal("tool"), id: v.id("tools") }),
+      v.object({ kind: v.literal("comment"), id: v.id("toolComments") }),
+      v.object({ kind: v.literal("review"), id: v.id("toolReviews") }),
+      v.object({
+        kind: v.literal("request"),
+        id: v.id("requests"),
+        person: v.union(v.literal("lender"), v.literal("borrower")),
+      }),
+    ),
+  },
+  handler: async (ctx, { source }) => {
+    const viewer = await currentUser(ctx);
+    const admin = !!viewer && viewer.role === "admin" && !viewer.banned;
+    let userId: Doc<"users">["_id"] | null = null;
+
+    if (source.kind === "request") {
+      const request = await ctx.db.get(source.id);
+      if (!request || !viewer) return null;
+      if (!admin && request.borrowerId !== viewer._id && request.lenderId !== viewer._id) return null;
+      userId = source.person === "lender" ? request.lenderId : request.borrowerId;
+    } else if (source.kind === "tool") {
+      const tool = await ctx.db.get(source.id);
+      if (!tool || tool.removed) return null;
+      userId = tool.ownerId;
+    } else if (source.kind === "comment") {
+      const comment = await ctx.db.get(source.id);
+      if (!comment) return null;
+      const tool = await ctx.db.get(comment.toolId);
+      if (!tool || tool.removed) return null;
+      userId = comment.authorId;
+    } else {
+      const review = await ctx.db.get(source.id);
+      if (!review) return null;
+      const tool = await ctx.db.get(review.toolId);
+      if (!tool || tool.removed) return null;
+      userId = review.reviewerId;
+    }
+
+    const user = await ctx.db.get(userId);
+    if (!user || (user.banned && !admin)) return null;
+
+    const [tools, lent, borrowed] = await Promise.all([
+      ctx.db.query("tools").withIndex("by_owner", (q) => q.eq("ownerId", user._id)).collect(),
+      ctx.db.query("loans").withIndex("by_lender", (q) => q.eq("lenderId", user._id)).collect(),
+      ctx.db.query("loans").withIndex("by_borrower", (q) => q.eq("borrowerId", user._id)).collect(),
+    ]);
+    const active = tools.filter((t) => !t.removed).sort((a, b) => b._creationTime - a._creationTime);
+    const completed = new Set(
+      [...lent, ...borrowed].filter((loan) => loan.status === "returned").map((loan) => loan._id),
+    ).size;
+    const reviews = (await Promise.all(
+      tools.map((tool) =>
+        ctx.db.query("toolReviews").withIndex("by_tool", (q) => q.eq("toolId", tool._id)).collect(),
+      ),
+    )).flat();
+    const rating = reviews.length
+      ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length) * 10) / 10
+      : null;
+
+    const safeName = user.name.includes("@") ? "Neighbor" : user.name.trim() || "Neighbor";
+    const parts = safeName.split(/\s+/);
+    const shortName = parts.length > 1 ? parts[0] + " " + parts[parts.length - 1].slice(0, 1).toUpperCase() + "." : parts[0];
+    const latest = active[0];
+    const media = latest ? await resolveMedia(ctx, latest) : [];
+    const cover = media.find((m) => m.kind === "image") ?? null;
+
+    return {
+      name: viewer ? safeName : shortName,
+      avatarUrl: null as string | null,
+      location: null as string | null,
+      memberSince: user._creationTime,
+      trustedLender: user.trustedLender ?? false,
+      kycVerified: user.kycStatus === "approved",
+      listings: active.length,
+      completedLoans: completed,
+      rating,
+      reviewCount: reviews.length,
+      recentTool: latest ? {
+        name: latest.name,
+        category: latest.category,
+        imageUrl: cover?.url ?? null,
+      } : null,
+      adminUserId: admin ? user._id : null,
+    };
   },
 });

@@ -118,6 +118,9 @@ export const myListings = query({
     for (const tool of tools.filter((t) => !t.removed)) {
       rows.push({
         ...pick(tool),
+        ownerName: me.name,
+        ownerTrusted: me.trustedLender ?? false,
+        ownerKycStatus: me.kycStatus ?? "unverified",
         mediaUrls: await resolveMedia(ctx, tool),
         availability: await availabilityFor(ctx, tool._id, today),
         ...(await socialSummary(ctx, tool._id, me._id)),

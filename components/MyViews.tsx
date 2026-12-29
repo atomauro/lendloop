@@ -16,6 +16,7 @@ import { LedgerSkeleton, ToolCardsSkeleton } from "./Skeletons";
 import { EmptyState } from "./EmptyState";
 import { KycCard } from "./KycCard";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { UserAvatar, UserPreviewCard } from "./UserPreviewCard";
 import { Badge, Button, Card, SectionTitle, statusTone } from "./ui";
 import { useActions } from "./useActions";
 import { LoanTimeline, PickupWindowPill } from "./LoanTimeline";
@@ -107,6 +108,13 @@ export function MyListings() {
                     <span className="uppercase tracking-[0.12em] text-ink-3">Cond. </span>
                     {tool.condition}
                   </p>
+                  <div className="mt-2">
+                    <UserPreviewCard source={{ kind: "tool", id: tool._id }} name={tool.ownerName} className="!gap-1.5 text-xs text-ink-2">
+                      <UserAvatar name={tool.ownerName} className="h-5 w-5 text-[0.55rem]" />
+                      <span>{tool.ownerName}</span>
+                      <VerifiedBadge trusted={tool.ownerTrusted} kycStatus={tool.ownerKycStatus} size={14} compactKyc />
+                    </UserPreviewCard>
+                  </div>
                   <div className="mt-auto flex gap-2 pt-4">
                     <Button
                       variant="secondary"
@@ -187,8 +195,10 @@ export function MyRequests() {
                 <div>
                   <p className="font-display text-2xl leading-[1.15]">{r.toolName}</p>
                   <p className="mono mt-1 text-[0.72rem] text-ink-3">
-                    {formatDate(r.startDate)} → {formatDate(r.endDate)} · from {r.lenderName}{" "}
-                    <VerifiedBadge trusted={r.lenderTrusted} kycStatus={r.lenderKycStatus} size={14} compactKyc />
+                    {formatDate(r.startDate)} → {formatDate(r.endDate)} · from <UserPreviewCard source={{ kind: "request", id: r._id, person: "lender" }} name={r.lenderName} className="!gap-1">
+                      <span>{r.lenderName}</span>
+                      <VerifiedBadge trusted={r.lenderTrusted} kycStatus={r.lenderKycStatus} size={14} compactKyc />
+                    </UserPreviewCard>
                     {r.loanStatus === "returned" ? " · returned" : ""}
                   </p>
                   <div className="mt-2"><PickupWindowPill value={r.pickupWindow} /></div>
@@ -288,8 +298,10 @@ export function IncomingRequests() {
               <Card className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-display text-2xl leading-[1.15]">
-                    {r.borrowerName}{" "}
-                    <VerifiedBadge trusted={r.borrowerTrusted} kycStatus={r.borrowerKycStatus} size={15} compactKyc />{" "}
+                    <UserPreviewCard source={{ kind: "request", id: r._id, person: "borrower" }} name={r.borrowerName} className="!gap-1">
+                      <span>{r.borrowerName}</span>
+                      <VerifiedBadge trusted={r.borrowerTrusted} kycStatus={r.borrowerKycStatus} size={15} compactKyc />
+                    </UserPreviewCard>{" "}
                     <span className="font-normal text-ink-3">wants</span> {r.toolName}
                   </p>
                   <p className="mono mt-1 text-[0.72rem] text-ink-3">
@@ -429,13 +441,20 @@ export function MyLoans() {
                   <div>
                     <p className="font-display text-2xl leading-[1.15]">{loan.toolName}</p>
                     <p className="mono mt-1 text-[0.72rem] text-ink-3">
-                      {loan.role === "lender" ? `Lent to ${loan.borrowerName}` : `Borrowed from ${loan.lenderName}`}{" "}
-                      <VerifiedBadge
-                        trusted={loan.role === "lender" ? loan.borrowerTrusted : loan.lenderTrusted}
-                        kycStatus={loan.role === "lender" ? loan.borrowerKycStatus : loan.lenderKycStatus}
-                        size={14}
-                        compactKyc
-                      />{" "}
+                      {loan.role === "lender" ? "Lent to " : "Borrowed from "}
+                      <UserPreviewCard
+                        source={{ kind: "request", id: loan.requestId, person: loan.role === "lender" ? "borrower" : "lender" }}
+                        name={loan.role === "lender" ? loan.borrowerName : loan.lenderName}
+                        className="!gap-1"
+                      >
+                        <span>{loan.role === "lender" ? loan.borrowerName : loan.lenderName}</span>
+                        <VerifiedBadge
+                          trusted={loan.role === "lender" ? loan.borrowerTrusted : loan.lenderTrusted}
+                          kycStatus={loan.role === "lender" ? loan.borrowerKycStatus : loan.lenderKycStatus}
+                          size={14}
+                          compactKyc
+                        />
+                      </UserPreviewCard>{" "}
                       ·{" "}
                       {formatDate(loan.startDate)} → {formatDate(loan.endDate)}
                     </p>

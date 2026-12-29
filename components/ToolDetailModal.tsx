@@ -9,7 +9,6 @@ import {
   Star as StarIcon,
   ShieldCheck,
   Trash,
-  User,
 } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -25,6 +24,7 @@ import { MediaViewer } from "./MediaViewer";
 import { ToolCover } from "./ToolCover";
 import { EmptyState } from "./EmptyState";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { UserAvatar, UserPreviewCard } from "./UserPreviewCard";
 import { Badge, Button, statusTone } from "./ui";
 
 export function ToolDetailModal({
@@ -101,10 +101,8 @@ export function ToolDetailModal({
 
             <div className="flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-rule bg-panel text-ink-2">
-                    <User className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                <UserPreviewCard source={{ kind: "tool", id: tool._id }} name={tool.ownerName} className="!gap-3">
+                  <UserAvatar name={tool.ownerName} className="h-10 w-10 text-sm" />
                   <div>
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                       {tool.isMine ? "Listed by you" : tool.ownerName}
@@ -114,7 +112,7 @@ export function ToolDetailModal({
                       {tool.ownerTrusted ? "Trusted lender" : "Neighbor"}
                     </p>
                   </div>
-                </div>
+                </UserPreviewCard>
                 <LikeButton toolId={tool._id} toolName={tool.name} liked={tool.likedByMe} count={tool.likeCount} />
               </div>
               <p className="text-sm leading-relaxed text-ink-2">{tool.description}</p>
@@ -170,12 +168,12 @@ export function ToolDetailModal({
               <ul className="space-y-2">
                 {social.comments.map((c) => (
                   <li key={c._id} className="flex items-start gap-3 rounded-lg border border-rule bg-panel px-3 py-2.5">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-elev text-[0.7rem] font-bold text-ink-2">
-                      {c.authorName.slice(0, 1).toUpperCase()}
-                    </span>
+                    <UserPreviewCard source={{ kind: "comment", id: c._id }} name={c.authorName} className="mt-0.5 shrink-0 !rounded-full">
+                      <UserAvatar name={c.authorName} className="h-7 w-7 bg-elev text-[0.65rem]" />
+                    </UserPreviewCard>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                        <span className="font-semibold text-ink">{c.authorName}</span>
+                        <UserPreviewCard source={{ kind: "comment", id: c._id }} name={c.authorName} className="font-semibold text-ink"><span>{c.authorName}</span></UserPreviewCard>
                         <VerifiedBadge trusted={c.authorTrusted} kycStatus={c.authorKycStatus} size={14} compactKyc />
                         {c.isOwner && <span className="mono text-[0.62rem] uppercase tracking-[0.1em] text-acc">Owner</span>}
                         <span className="mono text-[0.66rem] text-ink-3">{timeAgo(c.createdAt)}</span>
@@ -238,10 +236,11 @@ export function ToolDetailModal({
                 {social.reviews.map((r) => (
                   <li key={r._id} className="rounded-lg border border-rule bg-panel px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                        {r.reviewerName}
+                      <UserPreviewCard source={{ kind: "review", id: r._id }} name={r.reviewerName} className="!min-w-0 !gap-1.5 text-sm font-semibold text-ink">
+                        <UserAvatar name={r.reviewerName} className="h-6 w-6 bg-elev text-[0.6rem]" />
+                        <span className="truncate">{r.reviewerName}</span>
                         <VerifiedBadge trusted={r.reviewerTrusted} kycStatus={r.reviewerKycStatus} size={14} compactKyc />
-                      </p>
+                      </UserPreviewCard>
                       <Stars value={r.rating} className="h-3.5 w-3.5" />
                     </div>
                     {r.comment && <p className="mt-1 text-sm leading-relaxed text-ink-2">{r.comment}</p>}
