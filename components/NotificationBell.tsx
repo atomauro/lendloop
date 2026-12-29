@@ -77,6 +77,7 @@ function BellMenu() {
   const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, serverSnapshot);
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const [bellHovered, setBellHovered] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [marking, setMarking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -275,6 +276,10 @@ function BellMenu() {
           setNow(Date.now());
           setOpen((v) => !v);
         }}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") setBellHovered(true); }}
+        onPointerLeave={() => setBellHovered(false)}
+        onFocus={() => setBellHovered(true)}
+        onBlur={() => setBellHovered(false)}
         whileTap={reduce ? undefined : { scale: 0.93 }}
         className={"relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors " +
           (open ? "border-acc bg-panel text-acc" : "border-rule bg-elev text-ink-2 hover:border-rule-hi hover:text-ink")}
@@ -286,7 +291,14 @@ function BellMenu() {
           transition={{ type: "spring", stiffness: 400, damping: 10 }}
           className="inline-flex"
         >
-          <Bell className="h-4 w-4" aria-hidden="true" />
+          <motion.span
+            className="inline-flex"
+            style={{ originY: 0.1 }}
+            animate={{ rotate: bellHovered && !reduce ? -16 : 0 }}
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 12 }}
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+          </motion.span>
         </motion.span>
         <AnimatePresence initial={false}>
           {unreadCount > 0 && (

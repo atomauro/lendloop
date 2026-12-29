@@ -17,7 +17,7 @@ export function HeaderAuth({ enabled }: { enabled: boolean }) {
       <Show when="signed-out">
         <Link
           href="/sign-in"
-          className="rounded-lg border border-acc bg-acc px-3.5 py-2 text-sm font-bold text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
+          className="whitespace-nowrap rounded-lg border border-acc bg-acc px-2.5 py-2 text-sm font-bold sm:px-3.5 text-acc-ink transition-colors hover:border-acc-2 hover:bg-acc-2 active:translate-y-px"
         >
           Sign in
         </Link>

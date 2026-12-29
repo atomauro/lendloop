@@ -1,15 +1,24 @@
 "use client";
 
 import { sileo } from "sileo";
+import { motion, useReducedMotion } from "framer-motion";
 import { useTheme } from "./ThemeProvider";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
+  const reduce = useReducedMotion();
   const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
 
   return (
-    <button
+    <motion.button
       type="button"
+      initial="rest"
+      animate="rest"
+      whileHover={reduce ? undefined : "hover"}
+      whileFocus={reduce ? undefined : "hover"}
+      whileTap={reduce ? undefined : { scale: 0.93 }}
+      variants={{ rest: { rotate: 0 }, hover: { rotate: 28 } }}
+      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 350, damping: 20 }}
       onClick={() => {
         const next = theme === "dark" ? "light" : "dark";
         toggleTheme();
@@ -26,6 +35,6 @@ export function ThemeToggle() {
       <svg className="theme-icon-moon h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1a9 9 0 1 0 10 10Z" />
       </svg>
-    </button>
+    </motion.button>
   );
 }
