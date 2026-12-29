@@ -1,4 +1,5 @@
 "use client";
+import { MediaContent } from "@/components/MediaContent";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -640,10 +641,10 @@ function ToolsAndLoans() {
                     <tr key={t._id} className={t.removed ? "opacity-70" : ""}>
                       <td>
                         <Link href={"/admin/tools/" + t._id} className="flex items-center gap-3 hover:text-acc">
-                          <span className="h-10 w-14 shrink-0 overflow-hidden rounded-md border border-rule bg-panel">
+                          <span className="relative block aspect-[7/5] h-10 w-14 shrink-0 overflow-hidden rounded-md border border-rule bg-panel">
                             {t.cover && t.cover.kind === "image" ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={t.cover.url} alt="" className="h-full w-full object-cover" />
+                               
+                              <MediaContent item={{ url: t.cover!.url, kind: "image" }} title={t.name} thumbnail width={250} widths={[250]} sizes="64px" />
                             ) : null}
                           </span>
                           <span>
@@ -681,10 +682,10 @@ function ToolsAndLoans() {
               {tools.map((t) => (
                 <li key={t._id} className="surface space-y-3 p-4">
                   <Link href={"/admin/tools/" + t._id} className="flex items-center gap-3">
-                    <span className="h-12 w-16 shrink-0 overflow-hidden rounded-md border border-rule bg-panel">
+                    <span className="relative block aspect-[4/3] h-12 w-16 shrink-0 overflow-hidden rounded-md border border-rule bg-panel">
                       {t.cover && t.cover.kind === "image" ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={t.cover.url} alt="" className="h-full w-full object-cover" />
+                         
+                        <MediaContent item={{ url: t.cover!.url, kind: "image" }} title={t.name} thumbnail width={250} widths={[250]} sizes="64px" />
                       ) : null}
                     </span>
                     <span className="min-w-0">

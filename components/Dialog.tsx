@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -38,6 +38,7 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const sheetDrag = useDragControls();
   const pointerDownOnBackdrop = useRef(false);
   const latest = useRef({ onClose, busy });
 
@@ -155,6 +156,15 @@ export function Dialog({ open, onClose, title, description, children, busy = fal
           <motion.div
             ref={panelRef}
             drag={mobile && !reduce && !busy ? "y" : false}
+            dragListener={false}
+            dragControls={sheetDrag}
+            onPointerDown={(event) => {
+              if (!mobile || reduce || busy) return;
+              const target = event.target;
+              if (!(target instanceof Element) || !panelRef.current?.contains(target)) return;
+              if (target.closest("[data-media-gesture], [data-media-lightbox], [data-user-preview], input, textarea, select")) return;
+              sheetDrag.start(event);
+            }}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.4 }}
             onDragEnd={(_, info) => {

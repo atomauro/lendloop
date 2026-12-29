@@ -85,7 +85,7 @@ export function MyListings() {
                 className="tool-card group flex flex-col overflow-hidden"
               >
                 <div className="relative">
-                  <ToolCover media={tool.mediaUrls} category={tool.category} name={tool.name} />
+                  <ToolCover media={tool.mediaUrls} category={tool.category} name={tool.name} priority={i < 2} />
                   <span className="label category-tag absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 !bg-elev/90 backdrop-blur-sm">
                     <CategoryIcon category={tool.category} className="h-3.5 w-3.5" />
                     {tool.category}

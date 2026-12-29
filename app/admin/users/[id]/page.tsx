@@ -1,4 +1,5 @@
 "use client";
+import { MediaContent } from "@/components/MediaContent";
 
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
@@ -150,10 +151,10 @@ export default function AdminUserDetail({ params }: { params: Promise<{ id: stri
             {data.listedTools.map((t) => (
               <li key={t._id}>
                 <Link href={"/admin/tools/" + t._id} className="surface block overflow-hidden transition-colors hover:border-rule-hi">
-                  <span className="block aspect-[16/10] bg-panel">
+                  <span className="relative block aspect-[16/10] overflow-hidden bg-panel">
                     {t.mediaUrls[0] && t.mediaUrls[0].kind === "image" ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={t.mediaUrls[0].url} alt="" className="h-full w-full object-cover" />
+                       
+                      <MediaContent item={t.mediaUrls[0]} title={t.name} thumbnail sizes="(max-width: 639px) 100vw, 33vw" width={500} widths={[480, 900]} />
                     ) : null}
                   </span>
                   <span className="block p-3">

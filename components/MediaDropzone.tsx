@@ -6,9 +6,13 @@ import { CloudUpload, Image as ImageIcon, Star, Trash, Video, ChevronLeft, Chevr
 import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { api } from "@/convex/_generated/api";
+import { MediaContent } from "./MediaContent";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
   ACCEPT_MEDIA,
+  compressMediaFile,
+  compressionSavings,
+  formatBytes,
   MAX_MEDIA_ITEMS,
   contentTypeFor,
   kindOfFile,
@@ -28,6 +32,9 @@ type Item = {
   url?: string;
   progress: number;
   status: "uploading" | "ready" | "error";
+  phase?: "compressing" | "uploading";
+  originalSize?: number;
+  uploadedSize?: number;
 };
 
 export type ExistingMedia = { storageId?: Id<"_storage">; url?: string; kind: MediaKind; name?: string };
@@ -90,6 +97,8 @@ export function MediaDropzone({
     })),
   );
   const itemsRef = useRef(items);
+  const objectUrls = useRef(new Map<string, string>());
+  const removed = useRef(new Set<string>());
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
@@ -109,8 +118,10 @@ export function MediaDropzone({
   }, [items]);
 
   useEffect(() => {
+    const urls = objectUrls.current;
     return () => {
-      for (const item of itemsRef.current) if (item.local) URL.revokeObjectURL(item.preview);
+      for (const url of urls.keys()) URL.revokeObjectURL(url);
+      urls.clear();
     };
   }, []);
 
@@ -140,16 +151,49 @@ export function MediaDropzone({
         description: `Up to ${MAX_MEDIA_ITEMS} photos or videos per listing.`,
       });
     }
-    for (const { file, kind } of accepted.slice(0, room)) {
+    const batch = accepted.slice(0, room).map(({ file, kind }) => {
       const key = nextKey();
       const preview = URL.createObjectURL(file);
-      setItems((prev) => [
-        ...prev,
-        { key, kind, name: file.name.slice(0, 120), preview, local: true, progress: 0, status: "uploading" },
-      ]);
+      objectUrls.current.set(preview, key);
+      return { file, kind, key, preview };
+    });
+    // Queue every selected file immediately so the parent form waits for the whole batch.
+    setItems((prev) => [
+      ...prev,
+      ...batch.map(({ file, kind, key, preview }): Item => ({
+        key, kind, name: file.name.slice(0, 120), preview, local: true, progress: 0,
+        status: "uploading", phase: kind === "image" ? "compressing" : "uploading",
+      })),
+    ]);
+    for (const { file, kind, key, preview } of batch) {
+      if (removed.current.has(key)) continue;
       try {
+        const prepared = kind === "image" ? await compressMediaFile(file) : file;
+        if (removed.current.has(key)) continue;
+        const problem = validateMediaFile(prepared);
+        if (problem) throw new Error(problem);
+
+        let nextPreview = preview;
+        if (prepared !== file) {
+          nextPreview = URL.createObjectURL(prepared);
+          objectUrls.current.set(nextPreview, key);
+        }
+        patch(key, {
+          preview: nextPreview,
+          phase: "uploading",
+          originalSize: file.size,
+          uploadedSize: prepared.size,
+        });
+        if (nextPreview !== preview) {
+          requestAnimationFrame(() => {
+            URL.revokeObjectURL(preview);
+            objectUrls.current.delete(preview);
+          });
+        }
+
         const uploadUrl = await generateUploadUrl({});
-        const storageId = await uploadWithProgress(uploadUrl, file, contentTypeFor(file, kind), (p) =>
+        if (removed.current.has(key)) continue;
+        const storageId = await uploadWithProgress(uploadUrl, prepared, contentTypeFor(prepared, kind), (p) =>
           patch(key, { progress: p }),
         );
         patch(key, { storageId, progress: 100, status: "ready" });
@@ -162,9 +206,14 @@ export function MediaDropzone({
   }
 
   function remove(key: string) {
+    removed.current.add(key);
+    for (const [url, owner] of objectUrls.current) {
+      if (owner === key) {
+        URL.revokeObjectURL(url);
+        objectUrls.current.delete(url);
+      }
+    }
     setItems((prev) => {
-      const target = prev.find((i) => i.key === key);
-      if (target?.local) URL.revokeObjectURL(target.preview);
       return prev.filter((i) => i.key !== key);
     });
   }
@@ -257,34 +306,49 @@ export function MediaDropzone({
                 exit={reduce ? undefined : { opacity: 0, scale: 0.9 }}
                 className="media-thumb group relative aspect-[4/3] overflow-hidden rounded-lg border border-rule bg-panel"
               >
-                {item.preview && item.kind === "video" ? (
-                  <video src={item.preview} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                ) : item.preview ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.preview} alt={item.name} className="h-full w-full object-cover" />
+                {item.preview ? (
+                  <MediaContent
+                    item={{ url: item.preview, kind: item.kind, name: item.name }}
+                    title={item.name}
+                    thumbnail
+                    sizes="(max-width: 639px) 50vw, 240px"
+                    width={500}
+                    widths={[500]}
+                  />
                 ) : (
                   <div className="flex h-full items-center justify-center text-ink-3">
                     <ImageIcon className="h-6 w-6" aria-hidden="true" />
                   </div>
                 )}
-                <span className="media-chip absolute left-1.5 top-1.5">
+                <span className="media-chip absolute left-1.5 top-1.5 z-10">
                   {item.kind === "video" ? <Video className="h-3 w-3" aria-hidden="true" /> : <ImageIcon className="h-3 w-3" aria-hidden="true" />}
                   {i === 0 ? "Cover" : i + 1}
                 </span>
                 {item.status === "uploading" && (
-                  <div className="absolute inset-x-0 bottom-0 bg-black/45 px-2 py-1.5">
-                    <div className="h-1.5 overflow-hidden rounded-full bg-white/30">
-                      <div className="h-full rounded-full bg-white transition-[width]" style={{ width: `${item.progress}%` }} />
+                  <div className="absolute inset-x-0 bottom-0 z-10 bg-black/60 px-2 py-1.5">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/30" role="progressbar"
+                      aria-label={`Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100}
+                      aria-valuenow={item.phase === "compressing" ? undefined : item.progress}>
+                      <div className="h-full rounded-full bg-white transition-[width] motion-reduce:transition-none" style={{ width: `${item.progress}%` }} />
                     </div>
-                    <p className="mono mt-1 text-[0.62rem] text-white">Uploading {item.progress}%</p>
+                    <p className="mono mt-1 text-[0.62rem] text-white">
+                      {item.phase === "compressing" ? "Optimizing photo…" : `Uploading ${item.progress}%`}
+                    </p>
                   </div>
+                )}
+                {item.status === "ready" && item.originalSize !== undefined && item.uploadedSize !== undefined && (
+                  <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 text-[0.62rem] leading-tight text-white backdrop-blur-sm">
+                    {item.kind === "image" && item.uploadedSize < item.originalSize
+                      ? `${formatBytes(item.originalSize)} → ${formatBytes(item.uploadedSize)} · ${compressionSavings(item.originalSize, item.uploadedSize)}% saved`
+                      : formatBytes(item.uploadedSize)}
+                  </p>
                 )}
                 {item.status === "error" && (
                   <div className="absolute inset-0 flex items-center justify-center bg-bad-bg text-xs font-semibold text-bad">
                     Upload failed
                   </div>
                 )}
-                <div className="absolute right-1.5 top-1.5 flex gap-1">
+                <div className="absolute right-1.5 top-1.5 z-10 flex gap-1">
                   {i !== 0 && (
                     <button
                       type="button"
@@ -309,7 +373,7 @@ export function MediaDropzone({
                   </button>
                 </div>
                 {items.length > 1 && (
-                  <div className="absolute inset-x-1.5 bottom-1.5 flex justify-between opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <div className="absolute inset-x-1.5 top-10 z-10 flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
                     <button type="button" className="thumb-action" onClick={() => move(item.key, -1)} disabled={disabled || i === 0} aria-label="Move earlier">
                       <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

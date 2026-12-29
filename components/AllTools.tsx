@@ -394,21 +394,19 @@ export function AllTools() {
                 exit={reduce ? undefined : { opacity: 0, scale: 0.97 }}
                 transition={{ duration: 0.35, delay: Math.min(i, 9) * 0.04, ease: [0.2, 0.8, 0.2, 1] }}
                 whileHover={reduce ? undefined : { y: -3 }}
-                whileTap={reduce ? undefined : { scale: 0.99 }}
+                whileTap={reduce || (tool.mediaUrls?.length ?? 0) > 1 ? undefined : { scale: 0.99 }}
                 className="tool-card group flex flex-col overflow-hidden"
               >
                 <div className="relative">
-                  <button
-                    type="button"
+                  <div
                     className="block w-full cursor-pointer text-left"
                     onClick={() => {
                       setDetail(tool._id);
                       setDetailOpen(true);
                     }}
-                    aria-label={`View ${tool.name}`}
                   >
-                    <ToolCover media={tool.mediaUrls} category={tool.category} name={tool.name} />
-                  </button>
+                    <ToolCover media={tool.mediaUrls} category={tool.category} name={tool.name} priority={i < 2} />
+                  </div>
                   <div className="absolute right-2.5 top-2.5">
                     <LikeButton floating toolId={tool._id} toolName={tool.name} liked={tool.likedByMe} count={tool.likeCount} />
                   </div>

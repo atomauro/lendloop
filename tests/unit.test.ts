@@ -288,3 +288,87 @@ test("loan timing covers upcoming, active, due today, overdue, and returned", ()
   assert.equal(getLoanTimingState("2026-12-31", "2027-01-02", "active", "2026-12-30").label, "Starts tomorrow");
   assert.equal(reminderAvailableAt(1000), 1000 + 12 * 60 * 60 * 1000);
 });
+
+
+import {
+  wikimediaThumbnail, responsiveImage, videoPoster, optimizedVideo,
+  compressedDimensions, compressionSavings, compressedFileName,
+  swipeDelta, shouldDismiss, adjacentIndices, compressMediaFile,
+} from "../lib/media.ts";
+
+test("Wikimedia helpers use supported thumbnail widths for originals and existing thumbnails", () => {
+  const base = "https://upload.wikimedia.org/wikipedia/commons/";
+  const original = base + "a/a5/HELPING_HAND_DAN_SOLDERING_IRON.jpg";
+  const thumb = (w: number) => base + "thumb/a/a5/HELPING_HAND_DAN_SOLDERING_IRON.jpg/" + w + "px-HELPING_HAND_DAN_SOLDERING_IRON.jpg";
+  assert.equal(wikimediaThumbnail(original, 480), thumb(500));
+  assert.equal(wikimediaThumbnail(thumb(1280), 900), thumb(960));
+  assert.equal(wikimediaThumbnail(original, 1600), thumb(1920));
+
+  const image = responsiveImage(thumb(1280), { sizes: "100vw" });
+  assert.equal(image.src, thumb(960));
+  assert.equal(image.srcSet, thumb(500) + " 500w, " + thumb(960) + " 960w, " + thumb(1920) + " 1920w");
+  assert.equal(image.sizes, "100vw");
+
+  const small = responsiveImage(base + "3/31/Construction_laser.jpg");
+  assert.equal(small.srcSet, base + "thumb/3/31/Construction_laser.jpg/500px-Construction_laser.jpg 500w");
+
+  for (const url of [
+    "", "/local/photo.jpg", "blob:https://lendloop.test/123",
+    "https://example.com/photo.jpg",
+    "https://happy-animal.convex.cloud/api/storage/abc",
+    "https://upload.wikimedia.org.evil.example/wikipedia/commons/a/a5/a.jpg",
+    base + "thumb/a/a5/a.jpg/custom-a.jpg",
+    base + "thumb/a/a5/a.jpg/1280px-b.jpg",
+    base + "a/a5/a.svg",
+    original + "?signature=abc",
+    base + "a/a5/clip.webm",
+  ]) {
+    assert.equal(wikimediaThumbnail(url, 480), url, url);
+    assert.deepEqual(responsiveImage(url), { src: url }, url);
+  }
+});
+
+test("video poster and transcode helpers preserve unknown videos", () => {
+  const base = "https://upload.wikimedia.org/wikipedia/commons/";
+  const file = "b/b0/Elektrische_Plattenschneidemaschine_mit_Steingut.webm";
+  const converted = optimizedVideo(base + file);
+  assert.equal(converted, base + "transcoded/" + file + "/Elektrische_Plattenschneidemaschine_mit_Steingut.webm.480p.vp9.webm");
+  assert.equal(isAllowedExternalMediaUrl(converted, "video"), true);
+  assert.equal(videoPoster(converted), base + "thumb/" + file + "/500px-Elektrische_Plattenschneidemaschine_mit_Steingut.webm.jpg");
+  assert.equal(optimizedVideo("blob:local-video"), "blob:local-video");
+  assert.equal(videoPoster("blob:local-video"), undefined);
+});
+
+test("image compression dimensions, savings, and validation", async () => {
+  assert.deepEqual(compressedDimensions(4000, 3000), { width: 1600, height: 1200 });
+  assert.deepEqual(compressedDimensions(2000, 4000), { width: 800, height: 1600 });
+  assert.deepEqual(compressedDimensions(800, 600), { width: 800, height: 600 });
+  assert.throws(() => compressedDimensions(0, 600));
+  assert.equal(compressionSavings(1000, 250), 75);
+  assert.equal(compressionSavings(1000, 1000), 0);
+  assert.equal(compressionSavings(0, 0), 0);
+  assert.equal(compressedFileName("garage.photo.png", "image/webp"), "garage.photo.webp");
+  assert.equal(compressedFileName("garage.png", "image/jpeg"), "garage.jpg");
+  assert.ok(compressedFileName("a".repeat(200) + ".png", "image/webp").length <= 120);
+  await assert.rejects(() => compressMediaFile(new File(["x"], "bad.gif", { type: "image/gif" })));
+  await assert.rejects(() => compressMediaFile(new File([new Uint8Array(8 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" })));
+  const video = new File(["video"], "clip.mp4", { type: "video/mp4" });
+  assert.equal(await compressMediaFile(video), video);
+});
+
+test("swipe gestures use distance, velocity, and direction", () => {
+  assert.equal(swipeDelta(-100, 5), 1);
+  assert.equal(swipeDelta(100, 5), -1);
+  assert.equal(swipeDelta(-20, 0), 0);
+  assert.equal(swipeDelta(-25, 0, -700), 1);
+  assert.equal(swipeDelta(-25, 0, 700), 0);
+  assert.equal(swipeDelta(-100, 150), 0);
+  assert.equal(swipeDelta(5, 0, 900), 0);
+  assert.equal(shouldDismiss(5, 120), true);
+  assert.equal(shouldDismiss(5, 40, 800), true);
+  assert.equal(shouldDismiss(5, -120), false);
+  assert.equal(shouldDismiss(150, 120), false);
+  assert.deepEqual(adjacentIndices(0, 4), [3, 1]);
+  assert.deepEqual(adjacentIndices(0, 2), [1]);
+  assert.deepEqual(adjacentIndices(0, 1), []);
+});

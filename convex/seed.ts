@@ -5,6 +5,7 @@ import { requireAdmin } from "./lib/auth";
 import { todayUtc } from "./lib/dates";
 import type { MediaItem } from "./lib/media";
 import { PICKUP_WINDOWS } from "./lib/loanTiming";
+import { optimizedVideo, wikimediaThumbnail } from "./lib/wikimedia";
 
 /**
  * Idempotent demo seed for recruiter evaluation.
@@ -20,8 +21,8 @@ import { PICKUP_WINDOWS } from "./lib/loanTiming";
 const DEMO_PREFIX = "demo|lendloop|";
 const W = "https://upload.wikimedia.org/wikipedia/commons/";
 
-const img = (path: string, name: string): MediaItem => ({ url: W + path, kind: "image", name });
-const vid = (path: string, name: string): MediaItem => ({ url: W + path, kind: "video", name });
+const img = (path: string, name: string): MediaItem => ({ url: wikimediaThumbnail(W + path, 960), kind: "image", name });
+const vid = (path: string, name: string): MediaItem => ({ url: optimizedVideo(W + path), kind: "video", name });
 
 type Kyc = "unverified" | "pending" | "approved" | "declined" | "in_review";
 

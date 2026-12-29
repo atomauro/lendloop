@@ -68,9 +68,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <head>
+        <link rel="preconnect" href="https://upload.wikimedia.org" />
         <script dangerouslySetInnerHTML={{ __html: introBoot }} />
         <noscript>
-          <style>{`.ll-preloader{display:none!important}html[data-intro="pending"] .ll-site{visibility:visible!important}html[data-intro="pending"] [data-reveal]{opacity:1!important}`}</style>
+          <style>{`.ll-preloader{display:none!important}html[data-intro="pending"] .ll-site{visibility:visible!important}html[data-intro="pending"] [data-reveal]{opacity:1!important}.media-asset{opacity:1!important}.media-loading{display:none!important}`}</style>
         </noscript>
       </head>
       <body className="min-h-screen font-sans antialiased">
