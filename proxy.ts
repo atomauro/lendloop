@@ -4,7 +4,10 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 const configured =
   !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !!process.env.CLERK_SECRET_KEY;
 
-const withClerk = clerkMiddleware();
+const withClerk = clerkMiddleware({
+  signInUrl: "/sign-in",
+  signUpUrl: "/sign-up",
+});
 
 // Without Clerk keys (for example a fresh clone before setup) the public page still
 // renders and explains what to configure, instead of failing every request.

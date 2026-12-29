@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { signRequest } from "./lib/signing";
+import { postWebhook } from "./lib/webhookDelivery";
+import { safeWebhookUrl } from "./lib/webhookUrl";
 
 const MAX_ATTEMPTS = 4;
 
@@ -135,9 +136,9 @@ export const dispatchRequestEvent = internalAction({
     const status = await ctx.runQuery(internal.automation.eventStatus, { idempotencyKey: key });
     if (status === "sent") return;
 
-    const url = process.env.N8N_REQUEST_WEBHOOK_URL;
-    const secret = process.env.N8N_SHARED_SECRET;
-    if (!url || !secret) {
+    const rawUrl = process.env.N8N_REQUEST_WEBHOOK_URL;
+    const secret = process.env.N8N_SHARED_SECRET?.trim();
+    if (!rawUrl || !secret) {
       await ctx.runMutation(internal.automation.recordEvent, {
         idempotencyKey: key,
         kind,
@@ -159,29 +160,23 @@ export const dispatchRequestEvent = internalAction({
       incrementAttempt: true,
     });
 
-    const body = JSON.stringify(payload);
-    const path = new URL(url).pathname;
-    const { timestamp, signature } = await signRequest(secret, "POST", path, body);
-
-    let ok = false;
-    let detail = "";
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-lendloop-timestamp": timestamp,
-          "x-lendloop-signature": signature,
-          "idempotency-key": key,
-        },
-        body,
-        signal: AbortSignal.timeout(10_000),
+    // SSRF guard: https to public hosts only, or http to local n8n. Never follow redirects.
+    const target = safeWebhookUrl(rawUrl);
+    if (!target) {
+      console.error("n8n webhook URL rejected by SSRF guard");
+      await ctx.runMutation(internal.automation.recordEvent, {
+        idempotencyKey: key,
+        kind,
+        status: "failed",
+        requestId: args.requestId,
+        loanId,
+        summary: "Automation webhook URL is not allowed",
       });
-      ok = res.ok;
-      detail = `HTTP ${res.status}`;
-    } catch (err) {
-      detail = err instanceof Error ? err.name : "network error";
+      return;
     }
+    const result = await postWebhook(rawUrl, payload, { secret, idempotencyKey: key });
+    const ok = result.ok;
+    const detail = result.detail;
 
     if (ok) {
       await ctx.runMutation(internal.automation.recordEvent, {

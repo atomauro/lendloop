@@ -2,10 +2,11 @@ node_modules
 .next
 out
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
 .vercel
 .convex
 *.tsbuildinfo
 next-env.d.ts
 n8n/data
+.didit-demo.env
